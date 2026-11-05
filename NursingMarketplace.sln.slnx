@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="NursingMarketplace.Api/NursingMarketplace.Api.csproj" />
+  <Project Path="NursingMarketplace.Business/NursingMarketplace.Business.csproj" />
+  <Project Path="NursingMarketplace.Tests/NursingMarketplace.Tests.csproj" />
+</Solution>

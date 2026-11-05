@@ -1,0 +1,169 @@
+
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+using NursingMarketplace.Business.Entities;
+
+namespace NursingMarketplace.Business.Data;
+
+public class ApplicationDbContext(
+    DbContextOptions<ApplicationDbContext> options)
+    : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options)
+{
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    public DbSet<OtpCode> OtpCodes => Set<OtpCode>();
+
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        base.OnModelCreating(builder);
+
+        ConfigureApplicationUser(builder);
+        ConfigureRefreshToken(builder);
+        ConfigureOtpCode(builder);
+        ConfigureAuditLog(builder);
+    }
+
+    private static void ConfigureApplicationUser(ModelBuilder builder)
+    {
+        builder.Entity<ApplicationUser>(entity =>
+        {
+            entity.ToTable("Users");
+
+            entity.Property(u => u.FullName)
+                .HasMaxLength(150)
+                .IsRequired();
+
+            entity.Property(u => u.PhoneNumber)
+                .HasMaxLength(20)
+                .IsRequired();
+
+            entity.Property(u => u.PreferredLanguage)
+                .HasMaxLength(5)
+                .HasDefaultValue("ar")
+                .IsRequired();
+
+            entity.Property(u => u.IsActive)
+                .HasDefaultValue(true);
+
+            entity.Property(u => u.CreatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.Property(u => u.UpdatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasIndex(u => u.NormalizedEmail)
+                .IsUnique()
+                .HasFilter("\"NormalizedEmail\" IS NOT NULL");
+
+            entity.HasIndex(u => u.PhoneNumber)
+                .IsUnique();
+        });
+    }
+
+    private static void ConfigureRefreshToken(ModelBuilder builder)
+    {
+        builder.Entity<RefreshToken>(entity =>
+        {
+            entity.ToTable("RefreshTokens");
+
+            entity.HasKey(t => t.Id);
+
+            entity.Property(t => t.TokenHash)
+                .HasMaxLength(200)
+                .IsRequired();
+
+            entity.Property(t => t.CreatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasIndex(t => t.TokenHash)
+                .IsUnique();
+
+            entity.HasIndex(t => t.UserId);
+
+            entity.HasOne(t => t.User)
+                .WithMany(u => u.RefreshTokens)
+                .HasForeignKey(t => t.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne<RefreshToken>()
+                .WithMany()
+                .HasForeignKey(t => t.ReplacedByTokenId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+
+    private static void ConfigureOtpCode(ModelBuilder builder)
+    {
+        builder.Entity<OtpCode>(entity =>
+        {
+            entity.ToTable("OtpCodes");
+
+            entity.HasKey(o => o.Id);
+
+            entity.Property(o => o.Purpose)
+                .HasConversion<int>()
+                .IsRequired();
+
+            entity.Property(o => o.CodeHash)
+                .HasMaxLength(200)
+                .IsRequired();
+
+            entity.Property(o => o.Attempts)
+                .HasDefaultValue(0);
+
+            entity.Property(o => o.CreatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasIndex(o => new
+            {
+                o.UserId,
+                o.Purpose,
+                o.ExpiresAt
+            });
+
+            entity.HasOne(o => o.User)
+                .WithMany(u => u.OtpCodes)
+                .HasForeignKey(o => o.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
+    private static void ConfigureAuditLog(ModelBuilder builder)
+    {
+        builder.Entity<AuditLog>(entity =>
+        {
+            entity.ToTable("AuditLogs");
+
+            entity.HasKey(a => a.Id);
+
+            entity.Property(a => a.Action)
+                .HasMaxLength(100)
+                .IsRequired();
+
+            entity.Property(a => a.EntityType)
+                .HasMaxLength(100)
+                .IsRequired();
+
+            entity.Property(a => a.IpAddress)
+                .HasMaxLength(45);
+
+            entity.Property(a => a.Details)
+                .HasColumnType("jsonb");
+
+            entity.Property(a => a.CreatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasIndex(a => a.ActorUserId);
+
+            entity.HasIndex(a => a.CreatedAt);
+
+            entity.HasOne(a => a.ActorUser)
+                .WithMany(u => u.AuditLogs)
+                .HasForeignKey(a => a.ActorUserId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+    }
+}

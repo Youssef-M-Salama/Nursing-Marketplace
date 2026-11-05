@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("NursingMarketplace.Api")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+7577a5b45b0a363a6fa334f8bc374b525c8a5c65")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+fe775dd52a008b20d35365a6e56997f60e7acc17")]
 [assembly: System.Reflection.AssemblyProductAttribute("NursingMarketplace.Api")]
 [assembly: System.Reflection.AssemblyTitleAttribute("NursingMarketplace.Api")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
