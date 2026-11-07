@@ -1,9 +1,12 @@
-using System;
-
 namespace NursingMarketplace.Business.Entities;
 
 public class RefreshToken
 {
+    public RefreshToken()
+    {
+        Id = Guid.CreateVersion7();
+    }
+
     public Guid Id { get; set; }
 
     public Guid UserId { get; set; }

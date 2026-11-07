@@ -1,44 +1,43 @@
 # Nursing Marketplace — User Stories & Implementation Plan (Backend)
 
-*ASP.NET Core 10 · EF Core 10 · 3-tier architecture. One block = one implementation phase. Finish a block (all stories + tests) before starting the next. After Phase 11 the project is done.*
+*ASP.NET Core 10 · EF Core 10 · two-project architecture (Api + Business) plus a test project. One block = one implementation phase. Finish a block (all stories + tests) before starting the next. After Phase 11 the project is done.*
 
-Related files: `01-database-schema.md` (tables per phase) · `02-erd.md` (diagram per phase, each = previous + new) · `03-requirements.md`
+Related files: `database-schema.md` (tables per phase) · `erd.md` (diagrams per phase) · `project-overview.md` (product context)
 
 ---
 
-## 0. Solution Structure (3 projects only)
+## 0. Solution Structure (2 projects + tests)
 
 ```
-NursingMarketplace.sln
-├── NursingMarketplace.Api         ← Presentation: HTTP in / out
-├── NursingMarketplace.Business    ← All logic and rules
-└── NursingMarketplace.Domain      ← Entities + database
+NursingMarketplace.sln.slnx
+├── NursingMarketplace.Api         ← Presentation: HTTP in / out, Identity/JWT setup, middleware, seed
+├── NursingMarketplace.Business    ← Entities, DbContext, migrations, DTOs, services, rules
+└── NursingMarketplace.Tests       ← xUnit unit tests (not part of the two tiers)
 ```
 
-**Dependency direction:** `Api → Business → Domain`. Never the other way.
+**Dependency direction:** `Api → Business`. Never the other way. There is no `Domain` project.
 
 | Layer | Contains | Never contains |
 |---|---|---|
-| **Api** | Controllers, request/response models, SignalR hubs, middleware, `Program.cs`, auth setup, OpenAPI | Business rules, direct `DbContext` queries |
-| **Business** | Services (+ interfaces), DTOs, validators (FluentValidation), eligibility/quota/booking rules, background jobs, provider interfaces and implementations (SMS, storage, payment) | HTTP types (`HttpContext`, `IActionResult`) |
-| **Domain** | Entities, enums, `AppDbContext`, EF configurations, migrations, seed data | Business rules, DTOs |
+| **Api** | Controllers, API middleware, `Program.cs`, Identity/JWT setup, rate limiting, Swagger, health checks, startup migration + seed | Business rules, direct `DbContext` queries |
+| **Business** | Entities, enums, `ApplicationDbContext`, EF configuration, migrations, DTOs, services (+ interfaces), options, `BusinessException`, provider abstractions (SMS, notifications) | HTTP types (`HttpContext`, `IActionResult`, `StatusCodes`) |
+| **Tests** | xUnit tests using SQLite in-memory and fakes for `IClock` / `ISmsSender` | Production behavior changes |
 
-> Keeping `DbContext` in Domain keeps the solution at three projects. Business services use `AppDbContext` directly (no repository layer — EF Core already is one).
+> ASP.NET Identity tables live in the same `ApplicationDbContext`. Business services use the DbContext directly (no repository layer). The model is configured provider-neutrally; development uses PostgreSQL and migrations are generated with Npgsql.
 
-### Packages (verify latest .NET 10 versions when you create the projects)
+### Packages (current versions)
 
 | Package | Project | Use |
 |---|---|---|
-| `Microsoft.EntityFrameworkCore.SqlServer` *or* `Npgsql.EntityFrameworkCore.PostgreSQL` | Domain | Database provider (open decision) |
+| `Npgsql.EntityFrameworkCore.PostgreSQL` | Business | Development database provider |
 | `Microsoft.EntityFrameworkCore.Design` | Api | Migrations tooling |
-| `Microsoft.AspNetCore.Authentication.JwtBearer` | Api | JWT |
-| `Microsoft.AspNetCore.Identity` / `Microsoft.Extensions.Identity.Core` | Business | `PasswordHasher<User>` only (no Identity tables) |
-| `FluentValidation` | Business | Validation |
-| `Serilog.AspNetCore` | Api | Structured logging |
-| `Microsoft.AspNetCore.OpenApi` (+ Scalar or Swagger UI) | Api | API docs |
-| `xunit`, `Microsoft.AspNetCore.Mvc.Testing`, `Testcontainers` | Tests project | Unit + integration tests |
+| `Microsoft.AspNetCore.Identity.EntityFrameworkCore` | Business | Identity user/role stores |
+| `System.IdentityModel.Tokens.Jwt` | Business | Access-token creation |
+| `Microsoft.AspNetCore.Authentication.JwtBearer` | Api | JWT validation |
+| `Microsoft.AspNetCore.OpenApi` + `Swashbuckle.AspNetCore` | Api | OpenAPI + Swagger UI |
+| `xunit`, `Microsoft.NET.Test.Sdk`, `Microsoft.EntityFrameworkCore.Sqlite` | Tests | Unit tests |
 
-Add a 4th project `NursingMarketplace.Tests` for tests (not part of the 3 tiers).
+Add a fourth project `NursingMarketplace.Tests` for tests (not part of the two tiers).
 
 ### Conventions used in every phase
 
@@ -48,14 +47,14 @@ Add a 4th project `NursingMarketplace.Tests` for tests (not part of the 3 tiers)
 | Auth | `[Authorize(Roles = "...")]`. Roles: `Client`, `Nurse`, `Admin`. JWT in `Authorization: Bearer` |
 | Success | `200/201` with the data. Lists return `{ items, page, pageSize, total }` |
 | Pagination | `?page=1&pageSize=20`, max `pageSize` = 50 |
-| Errors | RFC 7807 `ProblemDetails` + `code` (stable string) + `errors` (field → messages). Example: `{ "status":409, "code":"OFFER_DUPLICATE", "title":"...", "errors":{} }` |
-| Business failure | Services throw `BusinessException(code, httpStatus)`. One global middleware turns it into the error shape |
-| Language | `Accept-Language: ar` or `en` picks message language |
+| Errors | RFC 7807 `ProblemDetails` + `code` (stable string) + `errors` (field → messages). Validation collects **all** field errors before returning one 400 response (no first-error short-circuit). Example: `{ "status":400, "code":"VALIDATION_ERROR", "errors":{"phone":["..."],"password":["..."]} }` |
+| Business failure | Services throw `BusinessException(code, httpStatus)`. One global middleware turns it into the error shape. Field validation is aggregated in `ValidationCollector`. Auth challenges (401/403) and rate-limit rejections (429) use the same error shape |
+| Language | `PreferredLanguage` (`ar`/`en`) is stored on the user. Localized response messages are not implemented yet; API messages are English. |
 | Current user | `ICurrentUser` (Business interface, implemented in Api) gives `UserId`, `Role` |
 | Time | Always `IClock.UtcNow` (never `DateTime.UtcNow` directly) so tests can control time |
 | Transactions | Any operation that changes more than one table uses `await using var tx = await db.Database.BeginTransactionAsync()` |
-| Audit | `IAuditService.Log(action, entityType, entityId, details)` for every admin/verification/payment action |
-| Tests | Unit tests for rules in Business; integration tests (`WebApplicationFactory` + real DB container) for each endpoint |
+| Audit | `IAuditService.LogAsync(actorUserId, action, entityType, entityId, details, ipAddress)` for every admin/verification/payment action |
+| Tests | xUnit unit tests in `NursingMarketplace.Tests` (SQLite in-memory + fake clock/SMS). Endpoint-level integration tests are still a follow-up. |
 
 ### Per-phase "Done" = all of these
 1. Every story's acceptance criteria pass in a test.
@@ -68,7 +67,7 @@ Add a 4th project `NursingMarketplace.Tests` for tests (not part of the 3 tiers)
 ## Phase 1 — Foundation & Authentication
 
 **Result:** Users can register, verify, log in, and are separated by role. The solution skeleton exists.
-**Requirements:** FND-01..04, AUTH-01..08 · **ERD:** Phase 1 diagram in `02-erd.md`
+**Requirements:** FND-01..04, AUTH-01..08 · **ERD:** Phase 1 diagram in `erd.md`
 
 ### User stories
 
@@ -79,9 +78,9 @@ Add a 4th project `NursingMarketplace.Tests` for tests (not part of the 3 tiers)
 | US-1.3 | As an Admin, I want sensitive actions logged. | `IAuditService` writes a row; no API can update/delete audit rows. |
 | US-1.4 | As a new user, I want to register as Client or Nurse. | Duplicate phone/email → 409 `USER_EXISTS`. Role `Admin` is rejected. |
 | US-1.5 | As a user, I want to verify my phone/email with a code. | Wrong/expired/used code → 400. Max attempts then code is dead. |
-| US-1.6 | As a user, I want to log in and stay logged in. | Good login → access + refresh token. Bad → 401. 5 failures → lockout. Unverified/deactivated → blocked. |
+| US-1.6 | As a user, I want to log in and stay logged in. | Good login → access + refresh token (200). Bad → 401. 5 failures → 423 lockout for 15 min. Unverified → 403 `ACCOUNT_NOT_VERIFIED`. Deactivated → 403 `ACCOUNT_INACTIVE`. |
 | US-1.7 | As a user, I want to log out and refresh my session. | Refresh rotates the token. Revoked token → 401. |
-| US-1.8 | As a user, I want to recover my password. | Code works once, expires in 15 min. Reset revokes all refresh tokens. |
+| US-1.8 | As a user, I want to recover my password. | Code works once, expires in 5 min. Reset revokes all refresh tokens. Forgot-password always returns 200 (no user leak). |
 | US-1.9 | As a user, I want to see, edit, and deactivate my account. | Deactivated user can't log in. |
 | US-1.10 | As an Admin, I want to create other Admins. | Only an Admin can call it. First Admin is created by seed from config. |
 
@@ -90,16 +89,16 @@ Add a 4th project `NursingMarketplace.Tests` for tests (not part of the 3 tiers)
 | Method | Route | Auth | Story | Notes |
 |---|---|---|---|---|
 | GET | `/health` | Anonymous | 1.1 | Checks API + DB |
-| POST | `/api/v1/auth/register` | Anonymous | 1.4 | Body: `role, fullName, phone, email?, password` → sends OTP |
-| POST | `/api/v1/auth/verify-otp` | Anonymous | 1.5 | Body: `phone, code, purpose` |
-| POST | `/api/v1/auth/resend-otp` | Anonymous | 1.5 | Rate limited |
+| POST | `/api/v1/auth/register` | Anonymous | 1.4 | Body: `role, fullName, phone, email?, password, preferredLanguage?` → 201 + phone OTP |
+| POST | `/api/v1/auth/verify-otp` | Anonymous | 1.5 | Body: `phone, code, purpose` → 200 |
+| POST | `/api/v1/auth/resend-otp` | Anonymous | 1.5 | Body: `phone, purpose` → 200 (also for unknown phone); 429 `OTP_COOLDOWN` inside cooldown |
 | POST | `/api/v1/auth/login` | Anonymous | 1.6 | Body: `phoneOrEmail, password` |
 | POST | `/api/v1/auth/refresh` | Anonymous | 1.7 | Body: `refreshToken` |
-| POST | `/api/v1/auth/logout` | Any user | 1.7 | Revokes the given refresh token |
+| POST | `/api/v1/auth/logout` | Any user | 1.7 | Bearer required. Revokes the given refresh token → 204 |
 | POST | `/api/v1/auth/forgot-password` | Anonymous | 1.8 | Always returns 200 (no user leak) |
 | POST | `/api/v1/auth/reset-password` | Anonymous | 1.8 | Body: `phone, code, newPassword` |
 | GET | `/api/v1/account/me` | Any user | 1.9 | |
-| PUT | `/api/v1/account/me` | Any user | 1.9 | `fullName, email, preferredLanguage` |
+| PUT | `/api/v1/account/me` | Any user | 1.9 | `fullName` required; `email` optional (omit = unchanged, empty string = clear); `preferredLanguage` `ar`/`en` |
 | DELETE | `/api/v1/account/me` | Any user | 1.9 | Deactivate (`IsActive=false`) |
 | POST | `/api/v1/admin/admins` | Admin | 1.10 | Creates an Admin user |
 
@@ -107,34 +106,36 @@ Add a 4th project `NursingMarketplace.Tests` for tests (not part of the 3 tiers)
 
 | Action | Detail |
 |---|---|
-| Tables | `Users`, `RefreshTokens`, `OtpCodes`, `AuditLogs` |
-| Migration | `Phase01_Accounts` |
-| Seed | First Admin from `appsettings` / secrets |
-| Indexes | Unique `Users.PhoneNumber`, unique `Users.Email` (filtered, not null), `RefreshTokens.TokenHash` |
+| Tables | `Users` (Identity), `RefreshTokens`, `OtpCodes`, `AuditLogs`, plus ASP.NET Identity framework tables (`AspNetRoles`, `AspNetRoleClaims`, `AspNetUserClaims`, `AspNetUserLogins`, `AspNetUserRoles`, `AspNetUserTokens`) |
+| Migration | `20261104233229_InitialCreate` then corrective `20261107014029_Phase01_Reliability` |
+| Seed | First Admin from `InitialAdmin:*` config/secrets when `InitialAdmin:Enabled=true`; roles `Client`, `Nurse`, `Admin` are ensured |
+| Indexes | Unique `Users.PhoneNumber`; unique filtered `Users.NormalizedEmail` (`IS NOT NULL`); unique `RefreshTokens.TokenHash`; `(UserId, Purpose, ExpiresAt)` on `OtpCodes`; `(EntityType, EntityId)` on `AuditLogs` |
 
 ### Build checklist by layer
 
 | Layer | Create |
 |---|---|
-| Domain | `User`, `RefreshToken`, `OtpCode`, `AuditLog` entities · `UserRole`, `OtpPurpose` enums · `AppDbContext` · configurations |
-| Business | `IAuthService`/`AuthService` · `ITokenService` (JWT + refresh) · `IOtpService` · `ISmsSender` (dev: console implementation) · `IAuditService` · `IClock` · `ICurrentUser` · `BusinessException` · `INotificationService` with a **no-op** implementation (replaced in Phase 9) · validators |
-| Api | `AuthController`, `AccountController`, `AdminAdminsController` · exception middleware · JWT setup · rate limiting policy for auth routes · localization · Serilog · health checks · OpenAPI |
+| Business (data) | `ApplicationUser`, `RefreshToken`, `OtpCode`, `AuditLog` · `OtpPurpose` enum (stored as string) · `ApplicationDbContext` · EF configurations · `ApplicationDbContextFactory` · migrations |
+| Business (services) | `IAuthService`/`AuthService` · `ITokenService` (JWT + refresh) · `IOtpService` · `ISmsSender` (dev: console) · `IAuditService` · `IAccountService` · `IAdminUserService` · `IClock`/`SystemClock` · `BusinessException` · `INotificationService` no-op · `JwtOptions`, `OtpOptions`, `SmsOptions` · `ValidationCollector` / `RequestValidator` (all-field aggregation) |
+| Api | `AuthController`, `AccountController`, `AdminAdminsController` · `ExceptionHandlingMiddleware` (ProblemDetails) · JWT + Identity setup · `auth` rate-limit policy (30/min/IP) · `CurrentUser` · `DatabaseHealthCheck` · startup migration + `SeedAdmin` · Swagger/OpenAPI |
 
 ### Business rules
-- Password: min 8 chars, hashed with `PasswordHasher<User>`.
-- OTP: 6 digits, stored hashed, expires in 5 min, max 5 attempts.
+- Password: min 8 chars, hashed by ASP.NET Identity `UserManager` (no manual `PasswordHasher`).
+- OTP: 6 digits, HMAC-SHA256 hashed, expires in 5 min, max 5 attempts, 60s resend cooldown.
+- Email is optional. Unique when present (filtered unique index). Changing/adding email sends a `VerifyEmail` OTP; omitting `email` leaves it unchanged. Email supplied at registration stays unverified until the user requests a `VerifyEmail` code (delivered through the development SMS sender until a real email sender exists).
+- Lockout: 5 failed passwords → 15-minute Identity lockout (`AccessFailedCount`, `LockoutEnd`).
 - Access token 15 min; refresh token 30 days, stored hashed, rotated on use.
-- Never log phone numbers, passwords, or tokens.
+- Never log phone numbers, passwords, or tokens. OTPs are only logged by the development SMS sender when `Sms:LogMessages=true`.
 
 ### Tests (Done when)
-Register → verify → login → refresh → logout works end to end · duplicate user rejected · Client calling an Admin route gets 403 · locked user can't log in · deactivated user can't log in.
+Automated (`NursingMarketplace.Tests`): register → verify → login, duplicate phone/email, unverified login, lockout, refresh rotation/reuse, password reset + token revocation, account email update/verification, admin creation. Manual API smoke test also covers logout, deactivation, OTP cooldown/expiry, and Client → Admin route 403.
 
 ---
 
 ## Phase 2 — Reference Data & Admin Basics
 
 **Result:** Governorates, specialties, and services exist and are managed by Admin. Admin can manage users.
-**Requirements:** REF-01..05 · **ERD:** Phase 2 diagram in `02-erd.md` (= Phase 1 + new entities)
+**Requirements:** REF-01..05 · **ERD:** Phase 2 diagram in `erd.md` (= Phase 1 + new entities)
 
 ### User stories
 
@@ -178,7 +179,7 @@ Register → verify → login → refresh → logout works end to end · duplica
 
 | Layer | Create |
 |---|---|
-| Domain | `Governorate`, `City`, `Specialty`, `Service`, `ServiceSpecialty`, `ServiceType` enum, `PricingUnit` enum · seed classes |
+| Business | `Governorate`, `City`, `Specialty`, `Service`, `ServiceSpecialty`, `ServiceType` enum, `PricingUnit` enum · seed classes |
 | Business | `IReferenceService` (read, cached with `IMemoryCache`) · `IAdminReferenceService` · `IAdminUserService` |
 | Api | `ReferenceController` · `AdminReferenceController` · `AdminUsersController` · policy `RequireAdmin` applied to the whole `admin` route group |
 
@@ -195,7 +196,7 @@ Public lists return seed data · Client/Nurse get 403 on admin routes · disable
 ## Phase 3 — Nurse Profile & Verification
 
 **Result:** A nurse builds a full profile; Admin reviews and approves. Only approved nurses are active.
-**Requirements:** NUR-01..09 · **ERD:** Phase 3 diagram in `02-erd.md` (= Phase 2 + new entities)
+**Requirements:** NUR-01..09 · **ERD:** Phase 3 diagram in `erd.md` (= Phase 2 + new entities)
 
 ### User stories
 
@@ -259,7 +260,7 @@ Approved ──sensitive edit──► UnderReview
 
 | Layer | Create |
 |---|---|
-| Domain | `NurseProfile`, `NurseDocument`, `NurseService`, `NurseServiceArea`, `NurseRate`, `NurseAvailability`, `FileRecord` · enums `Gender`, `NurseStatus`, `NurseDocumentType`, `FilePurpose` |
+| Business | `NurseProfile`, `NurseDocument`, `NurseService`, `NurseServiceArea`, `NurseRate`, `NurseAvailability`, `FileRecord` · enums `Gender`, `NurseStatus`, `NurseDocumentType`, `FilePurpose` |
 | Business | `INurseProfileService` · `INurseVerificationService` · `NurseStatusMachine` · `IFileService` + `IFileStorage` (disk for Dev, **S3** for Prod) · file validation (type, size, magic bytes) · `ICurrentNurseAccessor` helper that throws if not approved |
 | Api | `NurseProfileController` · `NursesController` (public) · `FilesController` · `AdminNursesController` · authorization policy `ApprovedNurse` |
 
@@ -276,7 +277,7 @@ Full status flow · invalid transition rejected · non-owner cannot download a d
 ## Phase 4 — Patient Profiles
 
 **Result:** A Client manages the people they request care for (self or relatives).
-**Requirements:** PAT-01..04 · **ERD:** Phase 4 diagram in `02-erd.md` (= Phase 3 + new entities)
+**Requirements:** PAT-01..04 · **ERD:** Phase 4 diagram in `erd.md` (= Phase 3 + new entities)
 
 ### User stories
 
@@ -312,7 +313,7 @@ Full status flow · invalid transition rejected · non-owner cannot download a d
 
 | Layer | Create |
 |---|---|
-| Domain | `PatientProfile`, `PatientDocument` · enum `PatientRelation` |
+| Business | `PatientProfile`, `PatientDocument` · enum `PatientRelation` |
 | Business | `IPatientService` · encryption helper `IFieldEncryptor` · ownership check helper |
 | Api | `PatientsController` |
 
@@ -328,7 +329,7 @@ Client A cannot read Client B's patient · missing gender rejected · consent fa
 ## Phase 5 — Care Requests & Discovery
 
 **Result:** Clients publish requests. Eligible nurses discover them. **The gender rule starts being enforced here.**
-**Requirements:** REQ-01..08 · **ERD:** Phase 5 diagram in `02-erd.md` (= Phase 4 + new entities)
+**Requirements:** REQ-01..08 · **ERD:** Phase 5 diagram in `erd.md` (= Phase 4 + new entities)
 
 ### User stories
 
@@ -368,7 +369,7 @@ Client A cannot read Client B's patient · missing gender rejected · consent fa
 
 | Layer | Create |
 |---|---|
-| Domain | `CareRequest`, `RequestDocument`, `PlatformSetting` · enum `RequestStatus` |
+| Business | `CareRequest`, `RequestDocument`, `PlatformSetting` · enum `RequestStatus` |
 | Business | `ICareRequestService` · **`IEligibilityService`** (see below) · `ISettingsService` · `ExpireRequestsJob` (`BackgroundService`, runs every minute, safe to retry) |
 | Api | `RequestsController` · `NurseRequestsController` |
 
@@ -401,7 +402,7 @@ Son creates request for mother → only female nurses see it · male nurse GET b
 ## Phase 6 — Subscriptions & Offer Quotas
 
 **Result:** Admin-configurable plans and a quota engine that Phase 7 will call.
-**Requirements:** SUB-01..09 · **ERD:** Phase 6 diagram in `02-erd.md` (= Phase 5 + new entities)
+**Requirements:** SUB-01..09 · **ERD:** Phase 6 diagram in `erd.md` (= Phase 5 + new entities)
 
 ### User stories
 
@@ -445,7 +446,7 @@ Son creates request for mother → only female nurses see it · male nurse GET b
 
 | Layer | Create |
 |---|---|
-| Domain | `SubscriptionPlan`, `NurseSubscription`, `OfferUsage` · enums `QuotaPeriod`, `SubscriptionStatus` |
+| Business | `SubscriptionPlan`, `NurseSubscription`, `OfferUsage` · enums `QuotaPeriod`, `SubscriptionStatus` |
 | Business | `ISubscriptionService` · **`IQuotaService`** · `ExpireSubscriptionsJob` · update `NurseVerificationService.Approve` to create the Free subscription |
 | Api | `AdminPlansController` · `SubscriptionsController` |
 
@@ -472,7 +473,7 @@ Change Free quota 2 → 3 in DB → behavior changes without redeploy · snapsho
 ## Phase 7 — Offers
 
 **Result:** Nurses submit offers (using quota). Clients compare and reject.
-**Requirements:** OFR-01..06, OFR-09 · **ERD:** Phase 7 diagram in `02-erd.md` (= Phase 6 + new entities)
+**Requirements:** OFR-01..06, OFR-09 · **ERD:** Phase 7 diagram in `erd.md` (= Phase 6 + new entities)
 
 ### User stories
 
@@ -511,7 +512,7 @@ Change Free quota 2 → 3 in DB → behavior changes without redeploy · snapsho
 
 | Layer | Create |
 |---|---|
-| Domain | `Offer` · enum `OfferStatus` |
+| Business | `Offer` · enum `OfferStatus` |
 | Business | `IOfferService` (uses `IEligibilityService` + `IQuotaService`) · extend `ExpireRequestsJob` and `CancelRequest` to close offers · `INotificationService.OfferReceived(...)` call (no-op until Phase 9) |
 | Api | `OffersController` · `NurseOffersController` |
 
@@ -535,7 +536,7 @@ All failing checks return their codes (`GENDER_MISMATCH`, `QUOTA_EXCEEDED`, `REQ
 ## Phase 8 — Accept Offer & Bookings
 
 **Result:** Accepting an offer creates a booking atomically. Both sides manage the booking lifecycle. **This is the MVP point.**
-**Requirements:** OFR-07, OFR-08, BKG-01..08 · **ERD:** Phase 8 diagram in `02-erd.md` (= Phase 7 + new entities)
+**Requirements:** OFR-07, OFR-08, BKG-01..08 · **ERD:** Phase 8 diagram in `erd.md` (= Phase 7 + new entities)
 
 ### User stories
 
@@ -579,7 +580,7 @@ All failing checks return their codes (`GENDER_MISMATCH`, `QUOTA_EXCEEDED`, `REQ
 
 | Layer | Create |
 |---|---|
-| Domain | `Booking` · enum `BookingStatus` |
+| Business | `Booking` · enum `BookingStatus` |
 | Business | `IBookingService` · `BookingStatusMachine` · `AcceptOfferHandler` inside `IOfferService` · `AutoConfirmCompletionJob` · `INurseVerificationService.Suspend` now calls `IBookingService.FlagForNurse(...)` · `INotificationService` calls (still no-op) · extend patient-document access check |
 | Api | `BookingsController` · `AdminBookingsController` (flagged list only for now) |
 
@@ -613,7 +614,7 @@ Accept creates exactly one booking and closes the others · 2 parallel accepts �
 ## Phase 9 — Chat & Notifications
 
 **Result:** Real-time chat per booking and in-app notifications. The no-op notification service is replaced.
-**Requirements:** CHT-01..05, NTF-01..03 · **ERD:** Phase 9 diagram in `02-erd.md` (= Phase 8 + new entities)
+**Requirements:** CHT-01..05, NTF-01..03 · **ERD:** Phase 9 diagram in `erd.md` (= Phase 8 + new entities)
 
 ### User stories
 
@@ -675,7 +676,7 @@ Accept creates exactly one booking and closes the others · 2 parallel accepts �
 
 | Layer | Create |
 |---|---|
-| Domain | `ChatMessage`, `Notification` |
+| Business | `ChatMessage`, `Notification` |
 | Business | `IChatService` (the only place with chat rules; hub and controller both call it) · `INotificationService` **real implementation** (insert row → push through `INotificationPublisher`) · `INotificationPublisher` interface · `NewRequestNotifierJob` · notification text templates (ar/en) |
 | Api | `ChatHub`, `NotificationHub` · `SignalRNotificationPublisher` (implements `INotificationPublisher`) · `ChatController`, `NotificationsController` · JWT from `access_token` query string for hubs · group per booking `booking-{id}`, per user `user-{id}` |
 
@@ -692,7 +693,7 @@ Two test clients exchange messages · outsider gets 403 on hub and REST · read 
 ## Phase 10 — Payments
 
 **Result:** Clients pay online; nurse subscriptions can be bought; refunds and settlements are tracked.
-**Requirements:** PAY-01..08 · *Prerequisite: payment provider chosen (Egypt support, refunds, marketplace payouts).* · **ERD:** Phase 10 diagram in `02-erd.md` (= Phase 9 + new entities)
+**Requirements:** PAY-01..08 · *Prerequisite: payment provider chosen (Egypt support, refunds, marketplace payouts).* · **ERD:** Phase 10 diagram in `erd.md` (= Phase 9 + new entities)
 
 ### User stories
 
@@ -737,7 +738,7 @@ Two test clients exchange messages · outsider gets 403 on hub and REST · read 
 
 | Layer | Create |
 |---|---|
-| Domain | `Payment`, `PaymentEvent`, `Refund`, `Settlement` · enums `PaymentPurpose`, `PaymentStatus`, `RefundStatus`, `SettlementStatus` |
+| Business | `Payment`, `PaymentEvent`, `Refund`, `Settlement` · enums `PaymentPurpose`, `PaymentStatus`, `RefundStatus`, `SettlementStatus` |
 | Business | `IPaymentProvider` (+ `FakePaymentProvider`, real provider class) · `IPaymentService` · `IRefundService` · `ISettlementService` (called when a booking becomes `Completed`) · update `ISubscriptionService` to activate after payment · update `BookingService.Cancel` for auto refund |
 | Api | `PaymentsController` · `WebhooksController` · `AdminPaymentsController` · `AdminSettlementsController` · `AdminSettingsController` |
 
@@ -755,7 +756,7 @@ Fake provider: pay → webhook → `Paid` · bad signature → 400 and no change
 ## Phase 11 — Reviews, Complaints & Admin Reports
 
 **Result:** Trust and moderation features plus full Admin visibility. **After this phase the project is complete.**
-**Requirements:** REV-01..04, CMP-01..02, ADM-01..03 · **ERD:** Phase 11 diagram in `02-erd.md` (= Phase 10 + new entities)
+**Requirements:** REV-01..04, CMP-01..02, ADM-01..03 · **ERD:** Phase 11 diagram in `erd.md` (= Phase 10 + new entities)
 
 ### User stories
 
@@ -810,7 +811,7 @@ Fake provider: pay → webhook → `Paid` · bad signature → 400 and no change
 
 | Layer | Create |
 |---|---|
-| Domain | `Review`, `ReviewReport`, `Complaint`, `ComplaintComment` · enums `ReviewDirection`, `ComplaintType`, `ComplaintStatus`, `ReportStatus` |
+| Business | `Review`, `ReviewReport`, `Complaint`, `ComplaintComment` · enums `ReviewDirection`, `ComplaintType`, `ComplaintStatus`, `ReportStatus` |
 | Business | `IReviewService` · `IComplaintService` · `IAdminQueryService` (list/filter) · `IStatsService` · `IAuditQueryService` · update `IChatService` for admin read access when a complaint exists |
 | Api | `ReviewsController` · `ComplaintsController` · `AdminReviewsController` · `AdminComplaintsController` · `AdminQueryController` · `AdminStatsController` · `AdminAuditController` |
 
@@ -823,8 +824,8 @@ Review blocked before completion · second review rejected · hidden review excl
 
 The project is **done** when:
 1. Phases 1–11 are all done (each block's tests are green).
-2. Open decisions in `03-requirements.md` Part D are resolved.
-3. Non-functional checks from `03-requirements.md` Part B are verified: HTTPS only, rate limiting, backups restored once, logs free of personal data, CI running all test suites (gender rule, quota rule, eligibility rule are mandatory).
+2. Open product decisions are resolved.
+3. Non-functional checks are verified: HTTPS only, rate limiting, backups restored once, logs free of personal data, CI running all test suites (gender rule, quota rule, eligibility rule are mandatory).
 4. Deployed to Staging on AWS and a full journey passes: register → approve nurse → request → offer → accept → chat → pay → complete → review.
 
 ## Quick Reference — Phase Overview

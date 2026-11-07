@@ -1,11 +1,15 @@
-using System;
 using NursingMarketplace.Business.Enums;
 
 namespace NursingMarketplace.Business.Entities;
 
 public class OtpCode
 {
-public Guid Id { get; set; }
+    public OtpCode()
+    {
+        Id = Guid.CreateVersion7();
+    }
+
+    public Guid Id { get; set; }
 
     public Guid UserId { get; set; }
 

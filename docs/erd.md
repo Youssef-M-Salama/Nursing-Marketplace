@@ -1,7 +1,7 @@
 # Nursing Marketplace — ERD (grows phase by phase)
 
 *Each phase has its own diagram. **Phase N = everything from Phase N−1 + what Phase N adds.** The Phase 11 diagram is the final model.*
-*Only keys and a few key columns are shown. Full columns are in `01-database-schema.md`.*
+*Only keys and a few key columns are shown. Full columns are in `database-schema.md`.*
 
 **How to read the diagrams**
 - The first column of every **new** entity carries the comment `NEW in phase N`, so you can spot what was added.
@@ -13,7 +13,7 @@
 
 | Phase | Name | Migration | New entities | Total entities |
 |---|---|---|---|---|
-| 1 | Foundation & Authentication | `Phase01_Accounts` | 4 | 4 |
+| 1 | Foundation & Authentication | `InitialCreate` → `Phase01_Reliability` | 4 | 4 |
 | 2 | Reference Data & Admin Basics | `Phase02_Reference` | 5 | 9 |
 | 3 | Nurse Profile & Verification | `Phase03_NurseProfile` | 7 | 16 |
 | 4 | Patient Profiles | `Phase04_Patients` | 2 | 18 |
@@ -31,11 +31,13 @@
 
 *Users can register and log in. Security tables exist.*
 
-**Total entities after this phase: 4**
+**Total entities after this phase: 4 domain entities** (plus 6 ASP.NET Identity framework tables omitted from the diagram)
 
 | 🆕 New entities in this phase |
 |---|
 | `USERS`, `REFRESH_TOKENS`, `OTP_CODES`, `AUDIT_LOGS` |
+
+> ASP.NET Identity adds `AspNetRoles`, `AspNetRoleClaims`, `AspNetUserClaims`, `AspNetUserLogins`, `AspNetUserRoles`, and `AspNetUserTokens`. Roles are stored there, so `USERS` has no `Role` column.
 
 | 🆕 New relationships in this phase | Meaning |
 |---|---|
@@ -54,9 +56,10 @@ erDiagram
 
     USERS {
         guid Id PK "NEW in phase 1"
-        string Role
+        string FullName
         string PhoneNumber
         string Email
+        bool IsActive
     }
     REFRESH_TOKENS {
         guid Id PK "NEW in phase 1"
@@ -106,9 +109,10 @@ erDiagram
 
     USERS {
         guid Id PK
-        string Role
+        string FullName
         string PhoneNumber
         string Email
+        bool IsActive
     }
     REFRESH_TOKENS {
         guid Id PK
@@ -205,9 +209,10 @@ erDiagram
 
     USERS {
         guid Id PK
-        string Role
+        string FullName
         string PhoneNumber
         string Email
+        bool IsActive
     }
     REFRESH_TOKENS {
         guid Id PK
@@ -327,9 +332,10 @@ erDiagram
 
     USERS {
         guid Id PK
-        string Role
+        string FullName
         string PhoneNumber
         string Email
+        bool IsActive
     }
     REFRESH_TOKENS {
         guid Id PK
@@ -477,9 +483,10 @@ erDiagram
 
     USERS {
         guid Id PK
-        string Role
+        string FullName
         string PhoneNumber
         string Email
+        bool IsActive
     }
     REFRESH_TOKENS {
         guid Id PK
@@ -643,9 +650,10 @@ erDiagram
 
     USERS {
         guid Id PK
-        string Role
+        string FullName
         string PhoneNumber
         string Email
+        bool IsActive
     }
     REFRESH_TOKENS {
         guid Id PK
@@ -831,9 +839,10 @@ erDiagram
 
     USERS {
         guid Id PK
-        string Role
+        string FullName
         string PhoneNumber
         string Email
+        bool IsActive
     }
     REFRESH_TOKENS {
         guid Id PK
@@ -1033,9 +1042,10 @@ erDiagram
 
     USERS {
         guid Id PK
-        string Role
+        string FullName
         string PhoneNumber
         string Email
+        bool IsActive
     }
     REFRESH_TOKENS {
         guid Id PK
@@ -1246,9 +1256,10 @@ erDiagram
 
     USERS {
         guid Id PK
-        string Role
+        string FullName
         string PhoneNumber
         string Email
+        bool IsActive
     }
     REFRESH_TOKENS {
         guid Id PK
@@ -1484,9 +1495,10 @@ erDiagram
 
     USERS {
         guid Id PK
-        string Role
+        string FullName
         string PhoneNumber
         string Email
+        bool IsActive
     }
     REFRESH_TOKENS {
         guid Id PK
@@ -1758,9 +1770,10 @@ erDiagram
 
     USERS {
         guid Id PK
-        string Role
+        string FullName
         string PhoneNumber
         string Email
+        bool IsActive
     }
     REFRESH_TOKENS {
         guid Id PK

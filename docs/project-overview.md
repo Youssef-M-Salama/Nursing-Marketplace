@@ -550,7 +550,11 @@ This strategy should be tested rather than assumed.
 
 ### Backend
 
-**ASP.NET Core Web API**
+**ASP.NET Core Web API** (`NursingMarketplace.Api` + `NursingMarketplace.Business`)
+
+Implemented foundation: ASP.NET Identity (users/roles), JWT access + rotating refresh tokens, phone/email OTP, account management, admin creation, audit logging, ProblemDetails errors, rate limiting, health checks, Swagger/OpenAPI, and startup migrations/seeding.
+
+The OpenAPI document is served at `/swagger/v1/swagger.json`. XML documentation from both projects is included, response DTOs declare required vs nullable fields, and operation IDs follow `Controller_Action` so the frontend can generate typed request/response objects and clients.
 
 Responsibilities:
 
@@ -581,7 +585,7 @@ Responsibilities:
 
 ### Database
 
-A relational database is planned to manage:
+PostgreSQL is used for local development (`Npgsql.EntityFrameworkCore.PostgreSQL`); EF model configuration stays provider-neutral so the final production database decision remains open. The relational schema currently manages:
 
 - Users and roles.
 - Nurse profiles and qualifications.
@@ -596,7 +600,7 @@ A relational database is planned to manage:
 - Payments.
 - Reviews and complaints.
 
-The final database technology and schema will be decided during System Design.
+The final production database technology will be decided during System Design. The schema is documented in `database-schema.md` and `erd.md`.
 
 ### Cloud & Infrastructure
 

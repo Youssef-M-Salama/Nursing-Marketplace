@@ -1,13 +1,14 @@
-
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using NursingMarketplace.Business.Common;
 using NursingMarketplace.Business.Entities;
 
 namespace NursingMarketplace.Business.Data;
 
 public class ApplicationDbContext(
-    DbContextOptions<ApplicationDbContext> options)
+    DbContextOptions<ApplicationDbContext> options,
+    IClock clock)
     : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options)
 {
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
@@ -26,7 +27,49 @@ public class ApplicationDbContext(
         ConfigureAuditLog(builder);
     }
 
-    private static void ConfigureApplicationUser(ModelBuilder builder)
+    public override int SaveChanges()
+    {
+        ApplyConventions();
+        return base.SaveChanges();
+    }
+
+    public override Task<int> SaveChangesAsync(
+        CancellationToken cancellationToken = default)
+    {
+        ApplyConventions();
+        return base.SaveChangesAsync(cancellationToken);
+    }
+
+    private void ApplyConventions()
+    {
+        foreach (var entry in ChangeTracker.Entries())
+        {
+            if (entry.State == EntityState.Added)
+            {
+                var idProperty = entry.Metadata.FindProperty("Id");
+
+                if (idProperty?.ClrType == typeof(Guid)
+                    && idProperty.PropertyInfo is not null)
+                {
+                    var currentValue = (Guid?)idProperty.PropertyInfo
+                        .GetValue(entry.Entity);
+
+                    if (currentValue is null || currentValue == Guid.Empty)
+                    {
+                        idProperty.PropertyInfo.SetValue(
+                            entry.Entity, Guid.CreateVersion7());
+                    }
+                }
+            }
+
+            if (entry is { State: EntityState.Modified, Entity: ApplicationUser user })
+            {
+                user.UpdatedAt = clock.UtcNow;
+            }
+        }
+    }
+
+    private void ConfigureApplicationUser(ModelBuilder builder)
     {
         builder.Entity<ApplicationUser>(entity =>
         {
@@ -51,12 +94,17 @@ public class ApplicationDbContext(
             entity.Property(u => u.CreatedAt)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP");
 
-            entity.Property(u => u.UpdatedAt)
-                .HasDefaultValueSql("CURRENT_TIMESTAMP");
+            var emailIndex = entity.HasIndex(u => u.NormalizedEmail)
+                .IsUnique();
 
-            entity.HasIndex(u => u.NormalizedEmail)
-                .IsUnique()
-                .HasFilter("\"NormalizedEmail\" IS NOT NULL");
+            if (Database.ProviderName == "Npgsql.EntityFrameworkCore.PostgreSQL")
+            {
+                emailIndex.HasFilter("\"NormalizedEmail\" IS NOT NULL");
+            }
+            else if (Database.ProviderName == "Microsoft.EntityFrameworkCore.SqlServer")
+            {
+                emailIndex.HasFilter("[NormalizedEmail] IS NOT NULL");
+            }
 
             entity.HasIndex(u => u.PhoneNumber)
                 .IsUnique();
@@ -104,7 +152,8 @@ public class ApplicationDbContext(
             entity.HasKey(o => o.Id);
 
             entity.Property(o => o.Purpose)
-                .HasConversion<int>()
+                .HasConversion<string>()
+                .HasMaxLength(30)
                 .IsRequired();
 
             entity.Property(o => o.CodeHash)
@@ -150,15 +199,14 @@ public class ApplicationDbContext(
             entity.Property(a => a.IpAddress)
                 .HasMaxLength(45);
 
-            entity.Property(a => a.Details)
-                .HasColumnType("jsonb");
-
             entity.Property(a => a.CreatedAt)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP");
 
             entity.HasIndex(a => a.ActorUserId);
 
             entity.HasIndex(a => a.CreatedAt);
+
+            entity.HasIndex(a => new { a.EntityType, a.EntityId });
 
             entity.HasOne(a => a.ActorUser)
                 .WithMany(u => u.AuditLogs)

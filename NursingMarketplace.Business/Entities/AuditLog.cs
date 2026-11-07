@@ -1,9 +1,12 @@
-using System;
-
 namespace NursingMarketplace.Business.Entities;
 
 public class AuditLog
 {
+    public AuditLog()
+    {
+        Id = Guid.CreateVersion7();
+    }
+
     public Guid Id { get; set; }
 
     public Guid? ActorUserId { get; set; }
@@ -21,5 +24,4 @@ public class AuditLog
     public DateTime CreatedAt { get; set; }
 
     public ApplicationUser? ActorUser { get; set; }
-
 }

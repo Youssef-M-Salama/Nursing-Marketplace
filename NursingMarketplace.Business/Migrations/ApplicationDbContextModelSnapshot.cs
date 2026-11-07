@@ -226,9 +226,7 @@ namespace NursingMarketplace.Business.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<DateTime?>("UpdatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("UserName")
                         .HasMaxLength(256)
@@ -271,7 +269,7 @@ namespace NursingMarketplace.Business.Migrations
                         .HasDefaultValueSql("CURRENT_TIMESTAMP");
 
                     b.Property<string>("Details")
-                        .HasColumnType("jsonb");
+                        .HasColumnType("text");
 
                     b.Property<Guid?>("EntityId")
                         .HasColumnType("uuid");
@@ -290,6 +288,8 @@ namespace NursingMarketplace.Business.Migrations
                     b.HasIndex("ActorUserId");
 
                     b.HasIndex("CreatedAt");
+
+                    b.HasIndex("EntityType", "EntityId");
 
                     b.ToTable("AuditLogs", (string)null);
                 });
@@ -318,8 +318,10 @@ namespace NursingMarketplace.Business.Migrations
                     b.Property<DateTime>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<int>("Purpose")
-                        .HasColumnType("integer");
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
 
                     b.Property<DateTime?>("UsedAt")
                         .HasColumnType("timestamp with time zone");
