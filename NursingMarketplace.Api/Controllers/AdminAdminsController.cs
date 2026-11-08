@@ -12,7 +12,7 @@ namespace NursingMarketplace.Api.Controllers;
 /// Admin-only user management endpoints.
 /// </summary>
 [ApiController]
-[Authorize(Roles = AppRoles.Admin)]
+[Authorize(Policy = AppPolicies.RequireAdmin)]
 [Route("api/v1/admin/admins")]
 public sealed class AdminAdminsController(
     IAdminUserService adminUserService,

@@ -6,6 +6,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NursingMarketplace.Business.Common;
 using NursingMarketplace.Business.Data;
+using NursingMarketplace.Business.Dtos.Auth;
 using NursingMarketplace.Business.Entities;
 using NursingMarketplace.Business.Options;
 using NursingMarketplace.Business.Services;
@@ -57,6 +58,7 @@ internal sealed class TestHost : IAsyncDisposable
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddDataProtection();
+        services.AddMemoryCache();
         services.AddSingleton<IConfiguration>(configuration);
         services.AddSingleton<IClock>(clock);
         services.AddSingleton<ISmsSender>(sms);
@@ -104,6 +106,8 @@ internal sealed class TestHost : IAsyncDisposable
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IAccountService, AccountService>();
         services.AddScoped<IAdminUserService, AdminUserService>();
+        services.AddScoped<IReferenceService, ReferenceService>();
+        services.AddScoped<IAdminReferenceService, AdminReferenceService>();
 
         var provider = services.BuildServiceProvider();
 
@@ -127,10 +131,30 @@ internal sealed class TestHost : IAsyncDisposable
             }
         }
 
+        await ReferenceDataSeeder.SeedAsync(db);
+
         return new TestHost(connection, provider, clock, sms);
     }
 
     public IServiceScope CreateScope() => Services.CreateScope();
+
+    public async Task<Guid> RegisterClientAsync(
+        string phone = "01000000099",
+        string fullName = "Test Actor")
+    {
+        using var scope = CreateScope();
+        var auth = scope.ServiceProvider.GetRequiredService<IAuthService>();
+
+        var registration = await auth.RegisterAsync(new RegisterRequest
+        {
+            Role = AppRoles.Client,
+            FullName = fullName,
+            Phone = phone,
+            Password = "password123"
+        });
+
+        return registration.UserId;
+    }
 
     public async ValueTask DisposeAsync()
     {

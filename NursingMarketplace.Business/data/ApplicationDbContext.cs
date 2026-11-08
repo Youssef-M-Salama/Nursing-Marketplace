@@ -17,6 +17,16 @@ public class ApplicationDbContext(
 
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
+    public DbSet<Governorate> Governorates => Set<Governorate>();
+
+    public DbSet<City> Cities => Set<City>();
+
+    public DbSet<Specialty> Specialties => Set<Specialty>();
+
+    public DbSet<Service> Services => Set<Service>();
+
+    public DbSet<ServiceSpecialty> ServiceSpecialties => Set<ServiceSpecialty>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -25,6 +35,11 @@ public class ApplicationDbContext(
         ConfigureRefreshToken(builder);
         ConfigureOtpCode(builder);
         ConfigureAuditLog(builder);
+        ConfigureGovernorate(builder);
+        ConfigureCity(builder);
+        ConfigureSpecialty(builder);
+        ConfigureService(builder);
+        ConfigureServiceSpecialty(builder);
     }
 
     public override int SaveChanges()
@@ -212,6 +227,142 @@ public class ApplicationDbContext(
                 .WithMany(u => u.AuditLogs)
                 .HasForeignKey(a => a.ActorUserId)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+    }
+
+    private static void ConfigureGovernorate(ModelBuilder builder)
+    {
+        builder.Entity<Governorate>(entity =>
+        {
+            entity.ToTable("Governorates");
+
+            entity.HasKey(g => g.Id);
+
+            entity.Property(g => g.NameAr)
+                .HasMaxLength(100)
+                .IsRequired();
+
+            entity.Property(g => g.NameEn)
+                .HasMaxLength(100)
+                .IsRequired();
+
+            entity.Property(g => g.IsActive)
+                .HasDefaultValue(true);
+
+            entity.Property(g => g.CreatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasIndex(g => g.NameEn)
+                .IsUnique();
+        });
+    }
+
+    private static void ConfigureCity(ModelBuilder builder)
+    {
+        builder.Entity<City>(entity =>
+        {
+            entity.ToTable("Cities");
+
+            entity.HasKey(c => c.Id);
+
+            entity.Property(c => c.NameAr)
+                .HasMaxLength(100)
+                .IsRequired();
+
+            entity.Property(c => c.NameEn)
+                .HasMaxLength(100)
+                .IsRequired();
+
+            entity.Property(c => c.IsActive)
+                .HasDefaultValue(true);
+
+            entity.Property(c => c.CreatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasIndex(c => new { c.GovernorateId, c.NameEn })
+                .IsUnique();
+
+            entity.HasOne(c => c.Governorate)
+                .WithMany(g => g.Cities)
+                .HasForeignKey(c => c.GovernorateId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+
+    private static void ConfigureSpecialty(ModelBuilder builder)
+    {
+        builder.Entity<Specialty>(entity =>
+        {
+            entity.ToTable("Specialties");
+
+            entity.HasKey(s => s.Id);
+
+            entity.Property(s => s.NameAr)
+                .HasMaxLength(100)
+                .IsRequired();
+
+            entity.Property(s => s.NameEn)
+                .HasMaxLength(100)
+                .IsRequired();
+
+            entity.Property(s => s.Description)
+                .HasMaxLength(500);
+
+            entity.Property(s => s.IsActive)
+                .HasDefaultValue(true);
+
+            entity.Property(s => s.CreatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasIndex(s => s.NameEn)
+                .IsUnique();
+        });
+    }
+
+    private static void ConfigureService(ModelBuilder builder)
+    {
+        builder.Entity<Service>(entity =>
+        {
+            entity.ToTable("Services");
+
+            entity.HasKey(s => s.Id);
+
+            entity.Property(s => s.NameAr)
+                .HasMaxLength(100)
+                .IsRequired();
+
+            entity.Property(s => s.NameEn)
+                .HasMaxLength(100)
+                .IsRequired();
+
+            entity.Property(s => s.IsActive)
+                .HasDefaultValue(true);
+
+            entity.Property(s => s.CreatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasIndex(s => s.NameEn)
+                .IsUnique();
+        });
+    }
+
+    private static void ConfigureServiceSpecialty(ModelBuilder builder)
+    {
+        builder.Entity<ServiceSpecialty>(entity =>
+        {
+            entity.ToTable("ServiceSpecialties");
+
+            entity.HasKey(ss => new { ss.ServiceId, ss.SpecialtyId });
+
+            entity.HasOne(ss => ss.Service)
+                .WithMany(s => s.ServiceSpecialties)
+                .HasForeignKey(ss => ss.ServiceId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(ss => ss.Specialty)
+                .WithMany(s => s.ServiceSpecialties)
+                .HasForeignKey(ss => ss.SpecialtyId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

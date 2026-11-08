@@ -156,4 +156,103 @@ public static class RequestValidator
             errors.Add("purpose", "Purpose is invalid.");
         }
     }
+
+    public static string RequiredName(
+        string? value,
+        ValidationCollector errors,
+        string field,
+        int maxLength = 100)
+    {
+        var trimmed = value?.Trim();
+
+        if (string.IsNullOrWhiteSpace(trimmed))
+        {
+            errors.Add(field, "This field is required.");
+            return string.Empty;
+        }
+
+        if (trimmed.Length > maxLength)
+        {
+            errors.Add(
+                field,
+                $"This field must not exceed {maxLength} characters.");
+        }
+
+        return trimmed;
+    }
+
+    public static string? OptionalText(
+        string? value,
+        ValidationCollector errors,
+        string field,
+        int maxLength)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        var trimmed = value.Trim();
+
+        if (trimmed.Length > maxLength)
+        {
+            errors.Add(
+                field,
+                $"This field must not exceed {maxLength} characters.");
+        }
+
+        return trimmed;
+    }
+
+    public static IReadOnlyList<int> RequiredIds(
+        IEnumerable<int>? ids,
+        ValidationCollector errors,
+        string field)
+    {
+        var values = ids?.Distinct().ToList() ?? [];
+
+        if (values.Count == 0)
+        {
+            errors.Add(field, "At least one identifier is required.");
+            return values;
+        }
+
+        if (values.Any(id => id <= 0))
+        {
+            errors.Add(field, "Identifiers must be positive numbers.");
+        }
+
+        return values;
+    }
+
+    public static string? OptionalRoleFilter(
+        string? role,
+        ValidationCollector errors)
+    {
+        if (string.IsNullOrWhiteSpace(role))
+        {
+            return null;
+        }
+
+        var value = role.Trim();
+
+        var match = new[]
+            {
+                AppRoles.Client,
+                AppRoles.Nurse,
+                AppRoles.Admin
+            }
+            .FirstOrDefault(candidate => string.Equals(
+                candidate,
+                value,
+                StringComparison.OrdinalIgnoreCase));
+
+        if (match is null)
+        {
+            errors.Add("role", "Role must be Client, Nurse, or Admin.");
+            return null;
+        }
+
+        return match;
+    }
 }

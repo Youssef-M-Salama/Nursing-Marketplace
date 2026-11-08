@@ -132,7 +132,15 @@ builder.Services
         };
     });
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(
+        AppPolicies.RequireAdmin,
+        policy => policy.RequireRole(AppRoles.Admin));
+});
+
+// Reference-data caching
+builder.Services.AddMemoryCache();
 
 // Application services
 builder.Services.AddHttpContextAccessor();
@@ -140,6 +148,8 @@ builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IAccountService, AccountService>();
 builder.Services.AddScoped<IAdminUserService, AdminUserService>();
+builder.Services.AddScoped<IReferenceService, ReferenceService>();
+builder.Services.AddScoped<IAdminReferenceService, AdminReferenceService>();
 builder.Services.AddScoped<IOtpService, OtpService>();
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IAuditService, AuditService>();
@@ -299,6 +309,7 @@ using (var scope = app.Services.CreateScope())
     }
 
     await SeedAdmin.SeedAsync(scope.ServiceProvider);
+    await ReferenceDataSeeder.SeedAsync(db);
 }
 
 // HTTP pipeline

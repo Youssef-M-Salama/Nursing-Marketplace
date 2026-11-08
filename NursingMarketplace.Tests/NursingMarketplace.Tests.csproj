@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\NursingMarketplace.Business\NursingMarketplace.Business.csproj" />
+    <ProjectReference Include="..\NursingMarketplace.Api\NursingMarketplace.Api.csproj" />
   </ItemGroup>
 
 </Project>
