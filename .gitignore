@@ -10,3 +10,4 @@ coverage/
 *.userosscache
 *.sln.docstates
 *.log
+Logs/

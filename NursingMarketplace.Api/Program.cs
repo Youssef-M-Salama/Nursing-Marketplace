@@ -20,8 +20,14 @@ using NursingMarketplace.Business.Entities;
 using NursingMarketplace.Business.Options;
 using NursingMarketplace.Business.Services;
 using NursingMarketplace.Business.Services.Abstractions;
+using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Host.UseSerilog((context, services, configuration) => configuration
+    .ReadFrom.Configuration(context.Configuration)
+    .ReadFrom.Services(services)
+    .Enrich.FromLogContext());
 
 ValidateConfiguration(builder.Configuration);
 
@@ -313,6 +319,7 @@ using (var scope = app.Services.CreateScope())
 }
 
 // HTTP pipeline
+app.UseSerilogRequestLogging();
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 if (app.Environment.IsDevelopment())
@@ -336,7 +343,18 @@ app.UseAuthorization();
 app.MapControllers();
 app.MapHealthChecks("/health");
 
-app.Run();
+try
+{
+    await app.RunAsync();
+}
+catch (Exception ex)
+{
+    Log.Fatal(ex, "Application terminated unexpectedly");
+}
+finally
+{
+    await Log.CloseAndFlushAsync();
+}
 
 static void ValidateConfiguration(IConfiguration configuration)
 {
