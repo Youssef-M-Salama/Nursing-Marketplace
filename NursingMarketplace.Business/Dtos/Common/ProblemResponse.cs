@@ -5,34 +5,36 @@ namespace NursingMarketplace.Business.Dtos.Common;
 /// <summary>
 /// Standard error response returned for all non-success API results.
 /// </summary>
+/// <remarks>
+/// The <c>code</c> value is operation-specific. Refer to each endpoint's documented
+/// response examples instead of assuming a single global error code.
+/// </remarks>
 public sealed class ProblemResponse
 {
     /// <summary>
-    /// URI identifying the HTTP status class.
+    /// URI identifying the HTTP status class, for example
+    /// <c>https://httpstatuses.io/400</c>.
     /// </summary>
-    /// <example>https://httpstatuses.io/400</example>
     public string Type { get; init; } = string.Empty;
 
     /// <summary>
-    /// Human-readable error title.
+    /// Human-readable error title. The value is specific to the failure.
     /// </summary>
-    /// <example>One or more validation errors occurred.</example>
     public string Title { get; init; } = string.Empty;
 
     /// <summary>
     /// HTTP status code.
     /// </summary>
-    /// <example>400</example>
     public int Status { get; init; }
 
     /// <summary>
-    /// Stable machine-readable error code, for example <c>VALIDATION_ERROR</c> or <c>OTP_INVALID</c>.
+    /// Stable machine-readable error code for this operation, such as
+    /// <c>VALIDATION_ERROR</c>, <c>OTP_INVALID</c>, or <c>USER_NOT_FOUND</c>.
     /// </summary>
-    /// <example>VALIDATION_ERROR</example>
     public string Code { get; init; } = string.Empty;
 
     /// <summary>
-    /// Optional additional error detail.
+    /// Optional additional error detail when available.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Detail { get; init; }

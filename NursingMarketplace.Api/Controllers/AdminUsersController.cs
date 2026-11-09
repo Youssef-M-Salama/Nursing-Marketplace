@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using NursingMarketplace.Api.Swagger;
+using NursingMarketplace.Api.Validation;
 using NursingMarketplace.Business.Common;
 using NursingMarketplace.Business.Dtos.Account;
 using NursingMarketplace.Business.Dtos.Admin;
@@ -22,10 +24,17 @@ public sealed class AdminUsersController(
     /// Lists users with optional search, role, and active-state filters.
     /// </summary>
     /// <response code="200">Paginated user list returned.</response>
-    /// <response code="400">One or more query parameters are invalid.</response>
-    /// <response code="401">Access token is missing or invalid.</response>
-    /// <response code="403">Authenticated user is not an admin.</response>
+    /// <response code="400"><c>VALIDATION_ERROR</c>: one or more query parameters are invalid.</response>
+    /// <response code="401"><c>UNAUTHORIZED</c>: access token is missing or invalid.</response>
+    /// <response code="403"><c>FORBIDDEN</c>: authenticated user is not an admin.</response>
     [HttpGet]
+    [ProblemResponseExample(
+        400,
+        "VALIDATION_ERROR",
+        "One or more validation errors occurred.",
+        Fields = new[] { "page", "pageSize", "search", "role", "isActive" })]
+    [ProblemResponseExample(401, "UNAUTHORIZED", "Unauthorized")]
+    [ProblemResponseExample(403, "FORBIDDEN", "Forbidden")]
     [ProducesResponseType(
         typeof(PagedResponse<AdminUserListItemResponse>),
         StatusCodes.Status200OK)]
@@ -46,10 +55,13 @@ public sealed class AdminUsersController(
     /// Returns a single user profile by identifier.
     /// </summary>
     /// <response code="200">User profile returned.</response>
-    /// <response code="401">Access token is missing or invalid.</response>
-    /// <response code="403">Authenticated user is not an admin.</response>
-    /// <response code="404">User account was not found.</response>
+    /// <response code="401"><c>UNAUTHORIZED</c>: access token is missing or invalid.</response>
+    /// <response code="403"><c>FORBIDDEN</c>: authenticated user is not an admin.</response>
+    /// <response code="404"><c>USER_NOT_FOUND</c>: user account was not found.</response>
     [HttpGet("{id:guid}")]
+    [ProblemResponseExample(401, "UNAUTHORIZED", "Unauthorized")]
+    [ProblemResponseExample(403, "FORBIDDEN", "Forbidden")]
+    [ProblemResponseExample(404, "USER_NOT_FOUND", "User was not found.")]
     [ProducesResponseType(typeof(UserProfileResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status403Forbidden)]
@@ -68,11 +80,17 @@ public sealed class AdminUsersController(
     /// Activates a user account so it can sign in again.
     /// </summary>
     /// <response code="200">Account activated.</response>
-    /// <response code="401">Access token is missing or invalid.</response>
-    /// <response code="403">Authenticated user is not an admin.</response>
-    /// <response code="404">User account was not found.</response>
+    /// <response code="400"><c>USER_UPDATE_FAILED</c>: the account could not be updated.</response>
+    /// <response code="401"><c>UNAUTHORIZED</c>: access token is missing or invalid.</response>
+    /// <response code="403"><c>FORBIDDEN</c>: authenticated user is not an admin.</response>
+    /// <response code="404"><c>USER_NOT_FOUND</c>: user account was not found.</response>
     [HttpPost("{id:guid}/activate")]
+    [ProblemResponseExample(400, "USER_UPDATE_FAILED", "User update failed.")]
+    [ProblemResponseExample(401, "UNAUTHORIZED", "Unauthorized")]
+    [ProblemResponseExample(403, "FORBIDDEN", "Forbidden")]
+    [ProblemResponseExample(404, "USER_NOT_FOUND", "User was not found.")]
     [ProducesResponseType(typeof(UserProfileResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status404NotFound)]
@@ -88,11 +106,21 @@ public sealed class AdminUsersController(
     /// Administrators cannot deactivate their own account.
     /// </summary>
     /// <response code="200">Account deactivated.</response>
-    /// <response code="401">Access token is missing or invalid.</response>
-    /// <response code="403">Authenticated user is not an admin or tried to deactivate self.</response>
-    /// <response code="404">User account was not found.</response>
+    /// <response code="400"><c>USER_UPDATE_FAILED</c>: the account could not be updated.</response>
+    /// <response code="401"><c>UNAUTHORIZED</c>: access token is missing or invalid.</response>
+    /// <response code="403"><c>FORBIDDEN</c> or <c>CANNOT_DEACTIVATE_SELF</c>.</response>
+    /// <response code="404"><c>USER_NOT_FOUND</c>: user account was not found.</response>
     [HttpPost("{id:guid}/deactivate")]
+    [ProblemResponseExample(400, "USER_UPDATE_FAILED", "User update failed.")]
+    [ProblemResponseExample(401, "UNAUTHORIZED", "Unauthorized")]
+    [ProblemResponseExample(403, "FORBIDDEN", "Forbidden")]
+    [ProblemResponseExample(
+        403,
+        "CANNOT_DEACTIVATE_SELF",
+        "Administrators cannot deactivate their own account.")]
+    [ProblemResponseExample(404, "USER_NOT_FOUND", "User was not found.")]
     [ProducesResponseType(typeof(UserProfileResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status404NotFound)]
@@ -110,7 +138,7 @@ public sealed class AdminUsersController(
     {
         if (currentUser.UserId is not { } actorId)
         {
-            return Unauthorized();
+            return ProblemResults.Unauthorized();
         }
 
         var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();

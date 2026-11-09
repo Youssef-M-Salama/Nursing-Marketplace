@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using NursingMarketplace.Api.Swagger;
+using NursingMarketplace.Api.Validation;
 using NursingMarketplace.Business.Common;
 using NursingMarketplace.Business.Dtos.Admin;
 using NursingMarketplace.Business.Dtos.Common;
@@ -21,9 +23,11 @@ public sealed class AdminReferenceController(
     /// Lists every governorate, including inactive ones.
     /// </summary>
     /// <response code="200">Governorates returned.</response>
-    /// <response code="401">Access token is missing or invalid.</response>
-    /// <response code="403">Authenticated user is not an admin.</response>
+    /// <response code="401"><c>UNAUTHORIZED</c>: access token is missing or invalid.</response>
+    /// <response code="403"><c>FORBIDDEN</c>: authenticated user is not an admin.</response>
     [HttpGet("governorates")]
+    [ProblemResponseExample(401, "UNAUTHORIZED", "Unauthorized")]
+    [ProblemResponseExample(403, "FORBIDDEN", "Forbidden")]
     [ProducesResponseType(
         typeof(IReadOnlyList<AdminGovernorateResponse>),
         StatusCodes.Status200OK)]
@@ -42,13 +46,23 @@ public sealed class AdminReferenceController(
     /// Activates or deactivates a governorate for gradual launch by area.
     /// </summary>
     /// <response code="200">Governorate status updated.</response>
-    /// <response code="401">Access token is missing or invalid.</response>
-    /// <response code="403">Authenticated user is not an admin.</response>
-    /// <response code="404">Governorate was not found.</response>
+    /// <response code="400"><c>VALIDATION_ERROR</c>: the request body is invalid.</response>
+    /// <response code="401"><c>UNAUTHORIZED</c>: access token is missing or invalid.</response>
+    /// <response code="403"><c>FORBIDDEN</c>: authenticated user is not an admin.</response>
+    /// <response code="404"><c>GOVERNORATE_NOT_FOUND</c>: governorate was not found.</response>
     [HttpPatch("governorates/{id:int}/active")]
+    [ProblemResponseExample(
+        400,
+        "VALIDATION_ERROR",
+        "One or more validation errors occurred.",
+        Fields = new[] { "isActive" })]
+    [ProblemResponseExample(401, "UNAUTHORIZED", "Unauthorized")]
+    [ProblemResponseExample(403, "FORBIDDEN", "Forbidden")]
+    [ProblemResponseExample(404, "GOVERNORATE_NOT_FOUND", "The governorate was not found.")]
     [ProducesResponseType(
         typeof(AdminGovernorateResponse),
         StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status404NotFound)]
@@ -59,7 +73,7 @@ public sealed class AdminReferenceController(
     {
         if (currentUser.UserId is not { } actorId)
         {
-            return Unauthorized();
+            return ProblemResults.Unauthorized();
         }
 
         var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
@@ -78,12 +92,21 @@ public sealed class AdminReferenceController(
     /// Lists cities, including inactive ones, optionally filtered by governorate.
     /// </summary>
     /// <response code="200">Cities returned.</response>
-    /// <response code="401">Access token is missing or invalid.</response>
-    /// <response code="403">Authenticated user is not an admin.</response>
+    /// <response code="400"><c>VALIDATION_ERROR</c>: the query string is invalid.</response>
+    /// <response code="401"><c>UNAUTHORIZED</c>: access token is missing or invalid.</response>
+    /// <response code="403"><c>FORBIDDEN</c>: authenticated user is not an admin.</response>
     [HttpGet("cities")]
+    [ProblemResponseExample(
+        400,
+        "VALIDATION_ERROR",
+        "One or more validation errors occurred.",
+        Fields = new[] { "governorateId" })]
+    [ProblemResponseExample(401, "UNAUTHORIZED", "Unauthorized")]
+    [ProblemResponseExample(403, "FORBIDDEN", "Forbidden")]
     [ProducesResponseType(
         typeof(IReadOnlyList<AdminCityResponse>),
         StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetCities(
@@ -100,11 +123,21 @@ public sealed class AdminReferenceController(
     /// Activates or deactivates a city for gradual launch by area.
     /// </summary>
     /// <response code="200">City status updated.</response>
-    /// <response code="401">Access token is missing or invalid.</response>
-    /// <response code="403">Authenticated user is not an admin.</response>
-    /// <response code="404">City was not found.</response>
+    /// <response code="400"><c>VALIDATION_ERROR</c>: the request body is invalid.</response>
+    /// <response code="401"><c>UNAUTHORIZED</c>: access token is missing or invalid.</response>
+    /// <response code="403"><c>FORBIDDEN</c>: authenticated user is not an admin.</response>
+    /// <response code="404"><c>CITY_NOT_FOUND</c>: city was not found.</response>
     [HttpPatch("cities/{id:int}/active")]
+    [ProblemResponseExample(
+        400,
+        "VALIDATION_ERROR",
+        "One or more validation errors occurred.",
+        Fields = new[] { "isActive" })]
+    [ProblemResponseExample(401, "UNAUTHORIZED", "Unauthorized")]
+    [ProblemResponseExample(403, "FORBIDDEN", "Forbidden")]
+    [ProblemResponseExample(404, "CITY_NOT_FOUND", "The city was not found.")]
     [ProducesResponseType(typeof(AdminCityResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status404NotFound)]
@@ -115,7 +148,7 @@ public sealed class AdminReferenceController(
     {
         if (currentUser.UserId is not { } actorId)
         {
-            return Unauthorized();
+            return ProblemResults.Unauthorized();
         }
 
         var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
@@ -134,9 +167,11 @@ public sealed class AdminReferenceController(
     /// Lists every specialty, including inactive ones.
     /// </summary>
     /// <response code="200">Specialties returned.</response>
-    /// <response code="401">Access token is missing or invalid.</response>
-    /// <response code="403">Authenticated user is not an admin.</response>
+    /// <response code="401"><c>UNAUTHORIZED</c>: access token is missing or invalid.</response>
+    /// <response code="403"><c>FORBIDDEN</c>: authenticated user is not an admin.</response>
     [HttpGet("specialties")]
+    [ProblemResponseExample(401, "UNAUTHORIZED", "Unauthorized")]
+    [ProblemResponseExample(403, "FORBIDDEN", "Forbidden")]
     [ProducesResponseType(
         typeof(IReadOnlyList<AdminSpecialtyResponse>),
         StatusCodes.Status200OK)]
@@ -155,11 +190,22 @@ public sealed class AdminReferenceController(
     /// Creates a specialty.
     /// </summary>
     /// <response code="201">Specialty created.</response>
-    /// <response code="400">One or more request fields are invalid.</response>
-    /// <response code="401">Access token is missing or invalid.</response>
-    /// <response code="403">Authenticated user is not an admin.</response>
-    /// <response code="409">A specialty with the same English name already exists.</response>
+    /// <response code="400"><c>VALIDATION_ERROR</c>: one or more request fields are invalid.</response>
+    /// <response code="401"><c>UNAUTHORIZED</c>: access token is missing or invalid.</response>
+    /// <response code="403"><c>FORBIDDEN</c>: authenticated user is not an admin.</response>
+    /// <response code="409"><c>SPECIALTY_EXISTS</c>: a specialty with the same English name already exists.</response>
     [HttpPost("specialties")]
+    [ProblemResponseExample(
+        400,
+        "VALIDATION_ERROR",
+        "One or more validation errors occurred.",
+        Fields = new[] { "nameAr", "nameEn", "description" })]
+    [ProblemResponseExample(401, "UNAUTHORIZED", "Unauthorized")]
+    [ProblemResponseExample(403, "FORBIDDEN", "Forbidden")]
+    [ProblemResponseExample(
+        409,
+        "SPECIALTY_EXISTS",
+        "A specialty with this English name already exists.")]
     [ProducesResponseType(
         typeof(AdminSpecialtyResponse),
         StatusCodes.Status201Created)]
@@ -173,7 +219,7 @@ public sealed class AdminReferenceController(
     {
         if (currentUser.UserId is not { } actorId)
         {
-            return Unauthorized();
+            return ProblemResults.Unauthorized();
         }
 
         var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
@@ -188,12 +234,24 @@ public sealed class AdminReferenceController(
     /// Updates a specialty's names and description.
     /// </summary>
     /// <response code="200">Specialty updated.</response>
-    /// <response code="400">One or more request fields are invalid.</response>
-    /// <response code="401">Access token is missing or invalid.</response>
-    /// <response code="403">Authenticated user is not an admin.</response>
-    /// <response code="404">Specialty was not found.</response>
-    /// <response code="409">A specialty with the same English name already exists.</response>
+    /// <response code="400"><c>VALIDATION_ERROR</c>: one or more request fields are invalid.</response>
+    /// <response code="401"><c>UNAUTHORIZED</c>: access token is missing or invalid.</response>
+    /// <response code="403"><c>FORBIDDEN</c>: authenticated user is not an admin.</response>
+    /// <response code="404"><c>SPECIALTY_NOT_FOUND</c>: specialty was not found.</response>
+    /// <response code="409"><c>SPECIALTY_EXISTS</c>: a specialty with the same English name already exists.</response>
     [HttpPut("specialties/{id:int}")]
+    [ProblemResponseExample(
+        400,
+        "VALIDATION_ERROR",
+        "One or more validation errors occurred.",
+        Fields = new[] { "nameAr", "nameEn", "description" })]
+    [ProblemResponseExample(401, "UNAUTHORIZED", "Unauthorized")]
+    [ProblemResponseExample(403, "FORBIDDEN", "Forbidden")]
+    [ProblemResponseExample(404, "SPECIALTY_NOT_FOUND", "The specialty was not found.")]
+    [ProblemResponseExample(
+        409,
+        "SPECIALTY_EXISTS",
+        "A specialty with this English name already exists.")]
     [ProducesResponseType(
         typeof(AdminSpecialtyResponse),
         StatusCodes.Status200OK)]
@@ -209,7 +267,7 @@ public sealed class AdminReferenceController(
     {
         if (currentUser.UserId is not { } actorId)
         {
-            return Unauthorized();
+            return ProblemResults.Unauthorized();
         }
 
         var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
@@ -224,13 +282,23 @@ public sealed class AdminReferenceController(
     /// Activates or deactivates a specialty.
     /// </summary>
     /// <response code="200">Specialty status updated.</response>
-    /// <response code="401">Access token is missing or invalid.</response>
-    /// <response code="403">Authenticated user is not an admin.</response>
-    /// <response code="404">Specialty was not found.</response>
+    /// <response code="400"><c>VALIDATION_ERROR</c>: the request body is invalid.</response>
+    /// <response code="401"><c>UNAUTHORIZED</c>: access token is missing or invalid.</response>
+    /// <response code="403"><c>FORBIDDEN</c>: authenticated user is not an admin.</response>
+    /// <response code="404"><c>SPECIALTY_NOT_FOUND</c>: specialty was not found.</response>
     [HttpPatch("specialties/{id:int}/active")]
+    [ProblemResponseExample(
+        400,
+        "VALIDATION_ERROR",
+        "One or more validation errors occurred.",
+        Fields = new[] { "isActive" })]
+    [ProblemResponseExample(401, "UNAUTHORIZED", "Unauthorized")]
+    [ProblemResponseExample(403, "FORBIDDEN", "Forbidden")]
+    [ProblemResponseExample(404, "SPECIALTY_NOT_FOUND", "The specialty was not found.")]
     [ProducesResponseType(
         typeof(AdminSpecialtyResponse),
         StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status404NotFound)]
@@ -241,7 +309,7 @@ public sealed class AdminReferenceController(
     {
         if (currentUser.UserId is not { } actorId)
         {
-            return Unauthorized();
+            return ProblemResults.Unauthorized();
         }
 
         var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
@@ -260,9 +328,11 @@ public sealed class AdminReferenceController(
     /// Lists every service, including inactive ones, with linked specialties.
     /// </summary>
     /// <response code="200">Services returned.</response>
-    /// <response code="401">Access token is missing or invalid.</response>
-    /// <response code="403">Authenticated user is not an admin.</response>
+    /// <response code="401"><c>UNAUTHORIZED</c>: access token is missing or invalid.</response>
+    /// <response code="403"><c>FORBIDDEN</c>: authenticated user is not an admin.</response>
     [HttpGet("services")]
+    [ProblemResponseExample(401, "UNAUTHORIZED", "Unauthorized")]
+    [ProblemResponseExample(403, "FORBIDDEN", "Forbidden")]
     [ProducesResponseType(
         typeof(IReadOnlyList<AdminServiceResponse>),
         StatusCodes.Status200OK)]
@@ -281,11 +351,19 @@ public sealed class AdminReferenceController(
     /// Creates a service and links it to one or more specialties.
     /// </summary>
     /// <response code="201">Service created.</response>
-    /// <response code="400">One or more request fields are invalid.</response>
-    /// <response code="401">Access token is missing or invalid.</response>
-    /// <response code="403">Authenticated user is not an admin.</response>
-    /// <response code="409">A service with the same English name already exists.</response>
+    /// <response code="400"><c>VALIDATION_ERROR</c>: one or more request fields or specialty identifiers are invalid.</response>
+    /// <response code="401"><c>UNAUTHORIZED</c>: access token is missing or invalid.</response>
+    /// <response code="403"><c>FORBIDDEN</c>: authenticated user is not an admin.</response>
+    /// <response code="409"><c>SERVICE_EXISTS</c>: a service with the same English name already exists.</response>
     [HttpPost("services")]
+    [ProblemResponseExample(
+        400,
+        "VALIDATION_ERROR",
+        "One or more validation errors occurred.",
+        Fields = new[] { "nameAr", "nameEn", "description", "specialtyIds" })]
+    [ProblemResponseExample(401, "UNAUTHORIZED", "Unauthorized")]
+    [ProblemResponseExample(403, "FORBIDDEN", "Forbidden")]
+    [ProblemResponseExample(409, "SERVICE_EXISTS", "A service with this English name already exists.")]
     [ProducesResponseType(
         typeof(AdminServiceResponse),
         StatusCodes.Status201Created)]
@@ -299,7 +377,7 @@ public sealed class AdminReferenceController(
     {
         if (currentUser.UserId is not { } actorId)
         {
-            return Unauthorized();
+            return ProblemResults.Unauthorized();
         }
 
         var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
@@ -314,12 +392,21 @@ public sealed class AdminReferenceController(
     /// Updates a service and replaces its specialty links.
     /// </summary>
     /// <response code="200">Service updated.</response>
-    /// <response code="400">One or more request fields are invalid.</response>
-    /// <response code="401">Access token is missing or invalid.</response>
-    /// <response code="403">Authenticated user is not an admin.</response>
-    /// <response code="404">Service was not found.</response>
-    /// <response code="409">A service with the same English name already exists.</response>
+    /// <response code="400"><c>VALIDATION_ERROR</c>: one or more request fields or specialty identifiers are invalid.</response>
+    /// <response code="401"><c>UNAUTHORIZED</c>: access token is missing or invalid.</response>
+    /// <response code="403"><c>FORBIDDEN</c>: authenticated user is not an admin.</response>
+    /// <response code="404"><c>SERVICE_NOT_FOUND</c>: service was not found.</response>
+    /// <response code="409"><c>SERVICE_EXISTS</c>: a service with the same English name already exists.</response>
     [HttpPut("services/{id:int}")]
+    [ProblemResponseExample(
+        400,
+        "VALIDATION_ERROR",
+        "One or more validation errors occurred.",
+        Fields = new[] { "nameAr", "nameEn", "description", "specialtyIds" })]
+    [ProblemResponseExample(401, "UNAUTHORIZED", "Unauthorized")]
+    [ProblemResponseExample(403, "FORBIDDEN", "Forbidden")]
+    [ProblemResponseExample(404, "SERVICE_NOT_FOUND", "The service was not found.")]
+    [ProblemResponseExample(409, "SERVICE_EXISTS", "A service with this English name already exists.")]
     [ProducesResponseType(
         typeof(AdminServiceResponse),
         StatusCodes.Status200OK)]
@@ -335,7 +422,7 @@ public sealed class AdminReferenceController(
     {
         if (currentUser.UserId is not { } actorId)
         {
-            return Unauthorized();
+            return ProblemResults.Unauthorized();
         }
 
         var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
@@ -350,13 +437,23 @@ public sealed class AdminReferenceController(
     /// Activates or deactivates a service.
     /// </summary>
     /// <response code="200">Service status updated.</response>
-    /// <response code="401">Access token is missing or invalid.</response>
-    /// <response code="403">Authenticated user is not an admin.</response>
-    /// <response code="404">Service was not found.</response>
+    /// <response code="400"><c>VALIDATION_ERROR</c>: the request body is invalid.</response>
+    /// <response code="401"><c>UNAUTHORIZED</c>: access token is missing or invalid.</response>
+    /// <response code="403"><c>FORBIDDEN</c>: authenticated user is not an admin.</response>
+    /// <response code="404"><c>SERVICE_NOT_FOUND</c>: service was not found.</response>
     [HttpPatch("services/{id:int}/active")]
+    [ProblemResponseExample(
+        400,
+        "VALIDATION_ERROR",
+        "One or more validation errors occurred.",
+        Fields = new[] { "isActive" })]
+    [ProblemResponseExample(401, "UNAUTHORIZED", "Unauthorized")]
+    [ProblemResponseExample(403, "FORBIDDEN", "Forbidden")]
+    [ProblemResponseExample(404, "SERVICE_NOT_FOUND", "The service was not found.")]
     [ProducesResponseType(
         typeof(AdminServiceResponse),
         StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status404NotFound)]
@@ -367,7 +464,7 @@ public sealed class AdminReferenceController(
     {
         if (currentUser.UserId is not { } actorId)
         {
-            return Unauthorized();
+            return ProblemResults.Unauthorized();
         }
 
         var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();

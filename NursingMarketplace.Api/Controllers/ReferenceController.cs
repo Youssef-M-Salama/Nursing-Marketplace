@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using NursingMarketplace.Api.Swagger;
 using NursingMarketplace.Business.Dtos.Common;
 using NursingMarketplace.Business.Dtos.Reference;
 using NursingMarketplace.Business.Enums;
@@ -35,8 +36,9 @@ public sealed class ReferenceController(
     /// Lists active cities of a governorate.
     /// </summary>
     /// <response code="200">Active cities returned.</response>
-    /// <response code="404">Governorate was not found or is inactive.</response>
+    /// <response code="404"><c>GOVERNORATE_NOT_FOUND</c>: the governorate was not found or is inactive.</response>
     [HttpGet("governorates/{id:int}/cities")]
+    [ProblemResponseExample(404, "GOVERNORATE_NOT_FOUND", "The governorate was not found.")]
     [ProducesResponseType(
         typeof(IReadOnlyList<CityResponse>),
         StatusCodes.Status200OK)]
@@ -74,11 +76,19 @@ public sealed class ReferenceController(
     /// <param name="specialtyId">Optional active specialty identifier.</param>
     /// <param name="cancellationToken">Request cancellation token.</param>
     /// <response code="200">Active services returned.</response>
-    /// <response code="404">The requested specialty was not found or is inactive.</response>
+    /// <response code="400"><c>VALIDATION_ERROR</c>: the query string is invalid.</response>
+    /// <response code="404"><c>SPECIALTY_NOT_FOUND</c>: the requested specialty was not found or is inactive.</response>
     [HttpGet("services")]
+    [ProblemResponseExample(
+        400,
+        "VALIDATION_ERROR",
+        "One or more validation errors occurred.",
+        Fields = new[] { "specialtyId" })]
+    [ProblemResponseExample(404, "SPECIALTY_NOT_FOUND", "The specialty was not found.")]
     [ProducesResponseType(
         typeof(IReadOnlyList<ServiceResponse>),
         StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetServices(
         [FromQuery] int? specialtyId,

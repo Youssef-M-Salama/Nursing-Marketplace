@@ -1,5 +1,3 @@
-using Microsoft.AspNetCore.Diagnostics;
-using Microsoft.AspNetCore.Mvc;
 using NursingMarketplace.Business.Common;
 
 namespace NursingMarketplace.Api.Middleware;
@@ -23,6 +21,24 @@ public sealed class ExceptionHandlingMiddleware(
                 ex.Message,
                 ex.Errors);
         }
+        catch (OperationCanceledException)
+            when (context.RequestAborted.IsCancellationRequested)
+        {
+            // The client disconnected; no response can be written.
+        }
+        catch (BadHttpRequestException ex)
+        {
+            logger.LogWarning(ex, "Bad request for {Method} {Path}",
+                context.Request.Method, context.Request.Path);
+
+            var (code, title) = ProblemResponseStatus.For(ex.StatusCode);
+
+            await WriteProblemAsync(
+                context,
+                ex.StatusCode,
+                code,
+                title);
+        }
         catch (Exception ex)
         {
             logger.LogError(ex, "Unhandled exception for {Method} {Path}",
@@ -30,7 +46,7 @@ public sealed class ExceptionHandlingMiddleware(
 
             await WriteProblemAsync(
                 context,
-                500,
+                StatusCodes.Status500InternalServerError,
                 "INTERNAL_ERROR",
                 "An unexpected error occurred.");
         }
@@ -49,23 +65,13 @@ public sealed class ExceptionHandlingMiddleware(
         }
 
         context.Response.Clear();
-        context.Response.StatusCode = statusCode;
-        context.Response.ContentType = "application/problem+json";
 
-        var problem = new ProblemDetails
-        {
-            Status = statusCode,
-            Title = title,
-            Type = $"https://httpstatuses.io/{statusCode}"
-        };
-
-        problem.Extensions["code"] = code;
-
-        if (errors is not null)
-        {
-            problem.Extensions["errors"] = errors;
-        }
-
-        await context.Response.WriteAsJsonAsync(problem);
+        await ProblemResponseWriter.WriteAsync(
+            context,
+            statusCode,
+            code,
+            title,
+            errors,
+            cancellationToken: context.RequestAborted);
     }
 }
