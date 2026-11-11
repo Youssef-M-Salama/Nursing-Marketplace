@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using NursingMarketplace.Business.Common;
 using NursingMarketplace.Business.Entities;
+using NursingMarketplace.Business.Enums;
 
 namespace NursingMarketplace.Business.Data;
 
@@ -27,6 +28,20 @@ public class ApplicationDbContext(
 
     public DbSet<ServiceSpecialty> ServiceSpecialties => Set<ServiceSpecialty>();
 
+    public DbSet<FileRecord> Files => Set<FileRecord>();
+
+    public DbSet<NurseProfile> NurseProfiles => Set<NurseProfile>();
+
+    public DbSet<NurseDocument> NurseDocuments => Set<NurseDocument>();
+
+    public DbSet<NurseService> NurseServices => Set<NurseService>();
+
+    public DbSet<NurseServiceArea> NurseServiceAreas => Set<NurseServiceArea>();
+
+    public DbSet<NurseRate> NurseRates => Set<NurseRate>();
+
+    public DbSet<NurseAvailability> NurseAvailability => Set<NurseAvailability>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -40,6 +55,13 @@ public class ApplicationDbContext(
         ConfigureSpecialty(builder);
         ConfigureService(builder);
         ConfigureServiceSpecialty(builder);
+        ConfigureFileRecord(builder);
+        ConfigureNurseProfile(builder);
+        ConfigureNurseDocument(builder);
+        ConfigureNurseService(builder);
+        ConfigureNurseServiceArea(builder);
+        ConfigureNurseRate(builder);
+        ConfigureNurseAvailability(builder);
     }
 
     public override int SaveChanges()
@@ -362,6 +384,242 @@ public class ApplicationDbContext(
             entity.HasOne(ss => ss.Specialty)
                 .WithMany(s => s.ServiceSpecialties)
                 .HasForeignKey(ss => ss.SpecialtyId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
+    private static void ConfigureFileRecord(ModelBuilder builder)
+    {
+        builder.Entity<FileRecord>(entity =>
+        {
+            entity.ToTable("Files");
+
+            entity.HasKey(f => f.Id);
+
+            entity.Property(f => f.Purpose)
+                .HasConversion<string>()
+                .HasMaxLength(30)
+                .IsRequired();
+
+            entity.Property(f => f.FileName)
+                .HasMaxLength(260)
+                .IsRequired();
+
+            entity.Property(f => f.ContentType)
+                .HasMaxLength(100)
+                .IsRequired();
+
+            entity.Property(f => f.StorageKey)
+                .HasMaxLength(500)
+                .IsRequired();
+
+            entity.Property(f => f.CreatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasIndex(f => f.OwnerUserId);
+
+            entity.HasOne(f => f.OwnerUser)
+                .WithMany()
+                .HasForeignKey(f => f.OwnerUserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
+    private static void ConfigureNurseProfile(ModelBuilder builder)
+    {
+        builder.Entity<NurseProfile>(entity =>
+        {
+            entity.ToTable("NurseProfiles");
+
+            entity.HasKey(p => p.Id);
+
+            entity.Property(p => p.Gender)
+                .HasConversion<string>()
+                .HasMaxLength(10)
+                .IsRequired();
+
+            entity.Property(p => p.Education)
+                .HasMaxLength(500);
+
+            entity.Property(p => p.Bio)
+                .HasMaxLength(2000);
+
+            entity.Property(p => p.Status)
+                .HasConversion<string>()
+                .HasMaxLength(20)
+                .HasDefaultValue(NurseStatus.Draft)
+                .IsRequired();
+
+            entity.Property(p => p.RejectionReason)
+                .HasMaxLength(1000);
+
+            entity.Property(p => p.SuspensionReason)
+                .HasMaxLength(1000);
+
+            entity.Property(p => p.AverageRating)
+                .HasPrecision(3, 2)
+                .HasDefaultValue(0m);
+
+            entity.Property(p => p.RatingCount)
+                .HasDefaultValue(0);
+
+            entity.Property(p => p.CreatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasIndex(p => p.UserId)
+                .IsUnique();
+
+            entity.HasIndex(p => new { p.Status, p.GovernorateId, p.SpecialtyId });
+
+            entity.HasOne(p => p.User)
+                .WithOne()
+                .HasForeignKey<NurseProfile>(p => p.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(p => p.Specialty)
+                .WithMany()
+                .HasForeignKey(p => p.SpecialtyId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(p => p.Governorate)
+                .WithMany()
+                .HasForeignKey(p => p.GovernorateId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(p => p.ProfilePictureFile)
+                .WithMany()
+                .HasForeignKey(p => p.ProfilePictureFileId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(p => p.ReviewedByUser)
+                .WithMany()
+                .HasForeignKey(p => p.ReviewedByUserId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+    }
+
+    private static void ConfigureNurseDocument(ModelBuilder builder)
+    {
+        builder.Entity<NurseDocument>(entity =>
+        {
+            entity.ToTable("NurseDocuments");
+
+            entity.HasKey(d => d.Id);
+
+            entity.Property(d => d.Type)
+                .HasConversion<string>()
+                .HasMaxLength(20)
+                .IsRequired();
+
+            entity.Property(d => d.Title)
+                .HasMaxLength(200);
+
+            entity.Property(d => d.CreatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasIndex(d => d.NurseProfileId);
+
+            entity.HasOne(d => d.NurseProfile)
+                .WithMany(p => p.Documents)
+                .HasForeignKey(d => d.NurseProfileId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(d => d.File)
+                .WithMany()
+                .HasForeignKey(d => d.FileId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+
+    private static void ConfigureNurseService(ModelBuilder builder)
+    {
+        builder.Entity<NurseService>(entity =>
+        {
+            entity.ToTable("NurseServices");
+
+            entity.HasKey(ns => new { ns.NurseProfileId, ns.ServiceId });
+
+            entity.HasOne(ns => ns.NurseProfile)
+                .WithMany(p => p.Services)
+                .HasForeignKey(ns => ns.NurseProfileId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(ns => ns.Service)
+                .WithMany()
+                .HasForeignKey(ns => ns.ServiceId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+
+    private static void ConfigureNurseServiceArea(ModelBuilder builder)
+    {
+        builder.Entity<NurseServiceArea>(entity =>
+        {
+            entity.ToTable("NurseServiceAreas");
+
+            entity.HasKey(area => new { area.NurseProfileId, area.CityId });
+
+            entity.HasOne(area => area.NurseProfile)
+                .WithMany(p => p.ServiceAreas)
+                .HasForeignKey(area => area.NurseProfileId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(area => area.City)
+                .WithMany()
+                .HasForeignKey(area => area.CityId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+
+    private static void ConfigureNurseRate(ModelBuilder builder)
+    {
+        builder.Entity<NurseRate>(entity =>
+        {
+            entity.ToTable("NurseRates");
+
+            entity.HasKey(r => r.Id);
+
+            entity.Property(r => r.ServiceType)
+                .HasConversion<string>()
+                .HasMaxLength(20)
+                .IsRequired();
+
+            entity.Property(r => r.PricingUnit)
+                .HasConversion<string>()
+                .HasMaxLength(20)
+                .IsRequired();
+
+            entity.Property(r => r.Price)
+                .HasPrecision(12, 2);
+
+            entity.HasIndex(r => new
+                {
+                    r.NurseProfileId,
+                    r.ServiceType,
+                    r.PricingUnit
+                })
+                .IsUnique();
+
+            entity.HasOne(r => r.NurseProfile)
+                .WithMany(p => p.Rates)
+                .HasForeignKey(r => r.NurseProfileId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
+    private static void ConfigureNurseAvailability(ModelBuilder builder)
+    {
+        builder.Entity<NurseAvailability>(entity =>
+        {
+            entity.ToTable("NurseAvailability");
+
+            entity.HasKey(a => a.Id);
+
+            entity.HasIndex(a => a.NurseProfileId);
+
+            entity.HasOne(a => a.NurseProfile)
+                .WithMany(p => p.Availability)
+                .HasForeignKey(a => a.NurseProfileId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }

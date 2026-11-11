@@ -336,6 +336,50 @@ namespace NursingMarketplace.Business.Migrations
                     b.ToTable("Cities", (string)null);
                 });
 
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.FileRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("character varying(260)");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerUserId");
+
+                    b.ToTable("Files", (string)null);
+                });
+
             modelBuilder.Entity("NursingMarketplace.Business.Entities.Governorate", b =>
                 {
                     b.Property<int>("Id")
@@ -373,6 +417,231 @@ namespace NursingMarketplace.Business.Migrations
                         .IsUnique();
 
                     b.ToTable("Governorates", (string)null);
+                });
+
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.NurseAvailability", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("DayOfWeek")
+                        .HasColumnType("integer");
+
+                    b.Property<TimeOnly>("EndTime")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<Guid>("NurseProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<TimeOnly>("StartTime")
+                        .HasColumnType("time without time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NurseProfileId");
+
+                    b.ToTable("NurseAvailability", (string)null);
+                });
+
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.NurseDocument", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<DateOnly?>("ExpiryDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("IssueDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("NurseProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FileId");
+
+                    b.HasIndex("NurseProfileId");
+
+                    b.ToTable("NurseDocuments", (string)null);
+                });
+
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.NurseProfile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("AverageRating")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(3, 2)
+                        .HasColumnType("numeric(3,2)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<string>("Bio")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateOnly?>("BirthDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<string>("Education")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("ExperienceYears")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Gender")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<int>("GovernorateId")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("ProfilePictureFileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("RatingCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReviewedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("SpecialtyId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Draft");
+
+                    b.Property<DateTime?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SuspensionReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GovernorateId");
+
+                    b.HasIndex("ProfilePictureFileId");
+
+                    b.HasIndex("ReviewedByUserId");
+
+                    b.HasIndex("SpecialtyId");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.HasIndex("Status", "GovernorateId", "SpecialtyId");
+
+                    b.ToTable("NurseProfiles", (string)null);
+                });
+
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.NurseRate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("NurseProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<string>("PricingUnit")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("ServiceType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NurseProfileId", "ServiceType", "PricingUnit")
+                        .IsUnique();
+
+                    b.ToTable("NurseRates", (string)null);
+                });
+
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.NurseService", b =>
+                {
+                    b.Property<Guid>("NurseProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("ServiceId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("NurseProfileId", "ServiceId");
+
+                    b.HasIndex("ServiceId");
+
+                    b.ToTable("NurseServices", (string)null);
+                });
+
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.NurseServiceArea", b =>
+                {
+                    b.Property<Guid>("NurseProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("CityId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("NurseProfileId", "CityId");
+
+                    b.HasIndex("CityId");
+
+                    b.ToTable("NurseServiceAreas", (string)null);
                 });
 
             modelBuilder.Entity("NursingMarketplace.Business.Entities.OtpCode", b =>
@@ -626,6 +895,137 @@ namespace NursingMarketplace.Business.Migrations
                     b.Navigation("Governorate");
                 });
 
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.FileRecord", b =>
+                {
+                    b.HasOne("NursingMarketplace.Business.Entities.ApplicationUser", "OwnerUser")
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("OwnerUser");
+                });
+
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.NurseAvailability", b =>
+                {
+                    b.HasOne("NursingMarketplace.Business.Entities.NurseProfile", "NurseProfile")
+                        .WithMany("Availability")
+                        .HasForeignKey("NurseProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("NurseProfile");
+                });
+
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.NurseDocument", b =>
+                {
+                    b.HasOne("NursingMarketplace.Business.Entities.FileRecord", "File")
+                        .WithMany()
+                        .HasForeignKey("FileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NursingMarketplace.Business.Entities.NurseProfile", "NurseProfile")
+                        .WithMany("Documents")
+                        .HasForeignKey("NurseProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("File");
+
+                    b.Navigation("NurseProfile");
+                });
+
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.NurseProfile", b =>
+                {
+                    b.HasOne("NursingMarketplace.Business.Entities.Governorate", "Governorate")
+                        .WithMany()
+                        .HasForeignKey("GovernorateId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NursingMarketplace.Business.Entities.FileRecord", "ProfilePictureFile")
+                        .WithMany()
+                        .HasForeignKey("ProfilePictureFileId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("NursingMarketplace.Business.Entities.ApplicationUser", "ReviewedByUser")
+                        .WithMany()
+                        .HasForeignKey("ReviewedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("NursingMarketplace.Business.Entities.Specialty", "Specialty")
+                        .WithMany()
+                        .HasForeignKey("SpecialtyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NursingMarketplace.Business.Entities.ApplicationUser", "User")
+                        .WithOne()
+                        .HasForeignKey("NursingMarketplace.Business.Entities.NurseProfile", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Governorate");
+
+                    b.Navigation("ProfilePictureFile");
+
+                    b.Navigation("ReviewedByUser");
+
+                    b.Navigation("Specialty");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.NurseRate", b =>
+                {
+                    b.HasOne("NursingMarketplace.Business.Entities.NurseProfile", "NurseProfile")
+                        .WithMany("Rates")
+                        .HasForeignKey("NurseProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("NurseProfile");
+                });
+
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.NurseService", b =>
+                {
+                    b.HasOne("NursingMarketplace.Business.Entities.NurseProfile", "NurseProfile")
+                        .WithMany("Services")
+                        .HasForeignKey("NurseProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("NursingMarketplace.Business.Entities.Service", "Service")
+                        .WithMany()
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("NurseProfile");
+
+                    b.Navigation("Service");
+                });
+
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.NurseServiceArea", b =>
+                {
+                    b.HasOne("NursingMarketplace.Business.Entities.City", "City")
+                        .WithMany()
+                        .HasForeignKey("CityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NursingMarketplace.Business.Entities.NurseProfile", "NurseProfile")
+                        .WithMany("ServiceAreas")
+                        .HasForeignKey("NurseProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("City");
+
+                    b.Navigation("NurseProfile");
+                });
+
             modelBuilder.Entity("NursingMarketplace.Business.Entities.OtpCode", b =>
                 {
                     b.HasOne("NursingMarketplace.Business.Entities.ApplicationUser", "User")
@@ -684,6 +1084,19 @@ namespace NursingMarketplace.Business.Migrations
             modelBuilder.Entity("NursingMarketplace.Business.Entities.Governorate", b =>
                 {
                     b.Navigation("Cities");
+                });
+
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.NurseProfile", b =>
+                {
+                    b.Navigation("Availability");
+
+                    b.Navigation("Documents");
+
+                    b.Navigation("Rates");
+
+                    b.Navigation("ServiceAreas");
+
+                    b.Navigation("Services");
                 });
 
             modelBuilder.Entity("NursingMarketplace.Business.Entities.Service", b =>
