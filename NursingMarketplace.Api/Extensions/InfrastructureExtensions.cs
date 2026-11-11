@@ -22,6 +22,8 @@ public static class InfrastructureExtensions
             configuration.GetSection(OtpOptions.SectionName));
         services.Configure<SmsOptions>(
             configuration.GetSection(SmsOptions.SectionName));
+        services.Configure<FileStorageOptions>(
+            configuration.GetSection(FileStorageOptions.SectionName));
 
         services.AddDbContext<ApplicationDbContext>(options =>
             options.UseNpgsql(
@@ -66,6 +68,13 @@ public static class InfrastructureExtensions
         services.AddScoped<IAuditService, AuditService>();
         services.AddScoped<ISmsSender, ConsoleSmsSender>();
         services.AddScoped<INotificationService, NoOpNotificationService>();
+
+        services.AddSingleton<IFileStorage, LocalFileStorage>();
+        services.AddScoped<IFileService, FileService>();
+        services.AddScoped<INurseProfileService, NurseProfileService>();
+        services.AddScoped<INurseVerificationService, NurseVerificationService>();
+        services.AddScoped<INurseDirectoryService, NurseDirectoryService>();
+        services.AddScoped<ICurrentNurseAccessor, CurrentNurseAccessor>();
 
         services.AddScoped<DatabaseHealthCheck>();
         services.AddHealthChecks()
