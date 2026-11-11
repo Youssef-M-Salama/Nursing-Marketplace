@@ -11,6 +11,7 @@ public sealed class AdminAuthorizationTests
     [InlineData(typeof(AdminAdminsController))]
     [InlineData(typeof(AdminUsersController))]
     [InlineData(typeof(AdminReferenceController))]
+    [InlineData(typeof(AdminNursesController))]
     public void AdminControllers_RequireAdminPolicy(Type controllerType)
     {
         var attribute = controllerType
@@ -27,5 +28,33 @@ public sealed class AdminAuthorizationTests
             .GetCustomAttribute<AuthorizeAttribute>();
 
         Assert.Null(attribute);
+    }
+
+    [Fact]
+    public void NursesController_IsAnonymous()
+    {
+        var attribute = typeof(NursesController)
+            .GetCustomAttribute<AuthorizeAttribute>();
+
+        Assert.Null(attribute);
+    }
+
+    [Fact]
+    public void NurseProfileController_RequiresNurseRole()
+    {
+        var attribute = typeof(NurseProfileController)
+            .GetCustomAttribute<AuthorizeAttribute>();
+
+        Assert.NotNull(attribute);
+        Assert.Equal(AppRoles.Nurse, attribute.Roles);
+    }
+
+    [Fact]
+    public void FilesController_RequiresAuthentication()
+    {
+        var attribute = typeof(FilesController)
+            .GetCustomAttribute<AuthorizeAttribute>();
+
+        Assert.NotNull(attribute);
     }
 }

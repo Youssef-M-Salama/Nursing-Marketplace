@@ -4,6 +4,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using NursingMarketplace.Api.Authorization;
 using NursingMarketplace.Business.Common;
 using NursingMarketplace.Business.Data;
 using NursingMarketplace.Business.Dtos.Auth;
@@ -17,17 +18,22 @@ namespace NursingMarketplace.Tests;
 internal sealed class TestHost : IAsyncDisposable
 {
     private readonly SqliteConnection _connection;
+    private readonly string _fileRootPath;
 
     private TestHost(
         SqliteConnection connection,
         ServiceProvider services,
         FakeClock clock,
-        CapturingSmsSender sms)
+        CapturingSmsSender sms,
+        FakeCurrentUser currentUser,
+        string fileRootPath)
     {
         _connection = connection;
         Services = services;
         Clock = clock;
         Sms = sms;
+        CurrentUser = currentUser;
+        _fileRootPath = fileRootPath;
     }
 
     public ServiceProvider Services { get; }
@@ -36,6 +42,8 @@ internal sealed class TestHost : IAsyncDisposable
 
     public CapturingSmsSender Sms { get; }
 
+    public FakeCurrentUser CurrentUser { get; }
+
     public static async Task<TestHost> CreateAsync()
     {
         var connection = new SqliteConnection("Data Source=:memory:");
@@ -43,7 +51,13 @@ internal sealed class TestHost : IAsyncDisposable
 
         var clock = new FakeClock();
         var sms = new CapturingSmsSender();
+        var currentUser = new FakeCurrentUser();
         var jwtKey = new string('k', 64);
+        var fileRootPath = Path.Combine(
+            Path.GetTempPath(),
+            "NursingMarketplaceTests",
+            Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(fileRootPath);
 
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
@@ -63,6 +77,9 @@ internal sealed class TestHost : IAsyncDisposable
         services.AddSingleton<IClock>(clock);
         services.AddSingleton<ISmsSender>(sms);
         services.AddSingleton<INotificationService, NoOpNotificationService>();
+        services.AddSingleton<FakeCurrentUser>(currentUser);
+        services.AddSingleton<ICurrentUser>(
+            provider => provider.GetRequiredService<FakeCurrentUser>());
         services.AddDbContext<ApplicationDbContext>(
             options => options.UseSqlite(connection));
 
@@ -100,6 +117,12 @@ internal sealed class TestHost : IAsyncDisposable
             options.HashKey = new string('h', 64);
         });
 
+        services.Configure<FileStorageOptions>(options =>
+        {
+            options.RootPath = fileRootPath;
+            options.MaxFileSizeBytes = 10 * 1024 * 1024;
+        });
+
         services.AddScoped<IAuditService, AuditService>();
         services.AddScoped<IOtpService, OtpService>();
         services.AddScoped<ITokenService, TokenService>();
@@ -108,6 +131,14 @@ internal sealed class TestHost : IAsyncDisposable
         services.AddScoped<IAdminUserService, AdminUserService>();
         services.AddScoped<IReferenceService, ReferenceService>();
         services.AddScoped<IAdminReferenceService, AdminReferenceService>();
+        services.AddSingleton<IFileStorage, LocalFileStorage>();
+        services.AddScoped<IFileService, FileService>();
+        services.AddScoped<INurseProfileService, NurseProfileService>();
+        services.AddScoped<INurseVerificationService, NurseVerificationService>();
+        services.AddScoped<INurseDirectoryService, NurseDirectoryService>();
+        services.AddScoped<ICurrentNurseAccessor, CurrentNurseAccessor>();
+
+        services.AddApiAuthorization();
 
         var provider = services.BuildServiceProvider();
 
@@ -133,7 +164,13 @@ internal sealed class TestHost : IAsyncDisposable
 
         await ReferenceDataSeeder.SeedAsync(db);
 
-        return new TestHost(connection, provider, clock, sms);
+        return new TestHost(
+            connection,
+            provider,
+            clock,
+            sms,
+            currentUser,
+            fileRootPath);
     }
 
     public IServiceScope CreateScope() => Services.CreateScope();
@@ -156,11 +193,51 @@ internal sealed class TestHost : IAsyncDisposable
         return registration.UserId;
     }
 
+    public async Task<Guid> RegisterNurseAsync(
+        string phone = "01000000077",
+        string fullName = "Test Nurse",
+        string? email = null)
+    {
+        using var scope = CreateScope();
+        var auth = scope.ServiceProvider.GetRequiredService<IAuthService>();
+
+        var registration = await auth.RegisterAsync(new RegisterRequest
+        {
+            Role = AppRoles.Nurse,
+            FullName = fullName,
+            Phone = phone,
+            Email = email,
+            Password = "password123"
+        });
+
+        return registration.UserId;
+    }
+
     public async ValueTask DisposeAsync()
     {
         await Services.DisposeAsync();
         await _connection.DisposeAsync();
+
+        if (Directory.Exists(_fileRootPath))
+        {
+            try
+            {
+                Directory.Delete(_fileRootPath, recursive: true);
+            }
+            catch (IOException)
+            {
+            }
+        }
     }
+}
+
+internal sealed class FakeCurrentUser : ICurrentUser
+{
+    public Guid? UserId { get; set; }
+
+    public string? Role { get; set; }
+
+    public bool IsAuthenticated => UserId is not null;
 }
 
 internal sealed class FakeClock : IClock
