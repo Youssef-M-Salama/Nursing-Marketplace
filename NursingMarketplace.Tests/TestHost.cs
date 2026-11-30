@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NursingMarketplace.Api.Authorization;
+using NursingMarketplace.Api.Services;
 using NursingMarketplace.Business.Common;
 using NursingMarketplace.Business.Data;
 using NursingMarketplace.Business.Dtos.Auth;
@@ -137,6 +138,8 @@ internal sealed class TestHost : IAsyncDisposable
         services.AddScoped<INurseVerificationService, NurseVerificationService>();
         services.AddScoped<INurseDirectoryService, NurseDirectoryService>();
         services.AddScoped<ICurrentNurseAccessor, CurrentNurseAccessor>();
+        services.AddScoped<IPatientService, PatientService>();
+        services.AddSingleton<IFieldEncryptor, DataProtectionFieldEncryptor>();
 
         services.AddApiAuthorization();
 
