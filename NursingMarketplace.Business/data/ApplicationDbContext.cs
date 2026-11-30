@@ -42,6 +42,10 @@ public class ApplicationDbContext(
 
     public DbSet<NurseAvailability> NurseAvailability => Set<NurseAvailability>();
 
+    public DbSet<PatientProfile> PatientProfiles => Set<PatientProfile>();
+
+    public DbSet<PatientDocument> PatientDocuments => Set<PatientDocument>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -62,6 +66,8 @@ public class ApplicationDbContext(
         ConfigureNurseServiceArea(builder);
         ConfigureNurseRate(builder);
         ConfigureNurseAvailability(builder);
+        ConfigurePatientProfile(builder);
+        ConfigurePatientDocument(builder);
     }
 
     public override int SaveChanges()
@@ -621,6 +627,73 @@ public class ApplicationDbContext(
                 .WithMany(p => p.Availability)
                 .HasForeignKey(a => a.NurseProfileId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
+    private static void ConfigurePatientProfile(ModelBuilder builder)
+    {
+        builder.Entity<PatientProfile>(entity =>
+        {
+            entity.ToTable("PatientProfiles");
+
+            entity.HasKey(p => p.Id);
+
+            entity.Property(p => p.FullName)
+                .HasMaxLength(150)
+                .IsRequired();
+
+            entity.Property(p => p.Gender)
+                .HasConversion<string>()
+                .HasMaxLength(10)
+                .IsRequired();
+
+            entity.Property(p => p.Relation)
+                .HasConversion<string>()
+                .HasMaxLength(20)
+                .IsRequired();
+
+            entity.Property(p => p.CareNotes)
+                .HasColumnType("text");
+
+            entity.Property(p => p.CreatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasIndex(p => new { p.ClientUserId, p.IsArchived });
+
+            entity.HasOne(p => p.ClientUser)
+                .WithMany()
+                .HasForeignKey(p => p.ClientUserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
+    private static void ConfigurePatientDocument(ModelBuilder builder)
+    {
+        builder.Entity<PatientDocument>(entity =>
+        {
+            entity.ToTable("PatientDocuments");
+
+            entity.HasKey(d => d.Id);
+
+            entity.Property(d => d.Title)
+                .HasMaxLength(200);
+
+            entity.Property(d => d.CreatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasIndex(d => d.PatientProfileId);
+
+            entity.HasIndex(d => d.FileId);
+
+            entity.HasOne(d => d.PatientProfile)
+                .WithMany(p => p.Documents)
+                .HasForeignKey(d => d.PatientProfileId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(d => d.File)
+                .WithMany()
+                .HasForeignKey(d => d.FileId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

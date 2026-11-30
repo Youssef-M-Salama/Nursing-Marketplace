@@ -686,6 +686,90 @@ namespace NursingMarketplace.Business.Migrations
                     b.ToTable("OtpCodes", (string)null);
                 });
 
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.PatientDocument", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PatientProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FileId");
+
+                    b.HasIndex("PatientProfileId");
+
+                    b.ToTable("PatientDocuments", (string)null);
+                });
+
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.PatientProfile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("BirthDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("CareNotes")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("ClientUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ConsentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("ConsentGiven")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("Gender")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Relation")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientUserId", "IsArchived");
+
+                    b.ToTable("PatientProfiles", (string)null);
+                });
+
             modelBuilder.Entity("NursingMarketplace.Business.Entities.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1037,6 +1121,36 @@ namespace NursingMarketplace.Business.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.PatientDocument", b =>
+                {
+                    b.HasOne("NursingMarketplace.Business.Entities.FileRecord", "File")
+                        .WithMany()
+                        .HasForeignKey("FileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NursingMarketplace.Business.Entities.PatientProfile", "PatientProfile")
+                        .WithMany("Documents")
+                        .HasForeignKey("PatientProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("File");
+
+                    b.Navigation("PatientProfile");
+                });
+
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.PatientProfile", b =>
+                {
+                    b.HasOne("NursingMarketplace.Business.Entities.ApplicationUser", "ClientUser")
+                        .WithMany()
+                        .HasForeignKey("ClientUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ClientUser");
+                });
+
             modelBuilder.Entity("NursingMarketplace.Business.Entities.RefreshToken", b =>
                 {
                     b.HasOne("NursingMarketplace.Business.Entities.RefreshToken", null)
@@ -1097,6 +1211,11 @@ namespace NursingMarketplace.Business.Migrations
                     b.Navigation("ServiceAreas");
 
                     b.Navigation("Services");
+                });
+
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.PatientProfile", b =>
+                {
+                    b.Navigation("Documents");
                 });
 
             modelBuilder.Entity("NursingMarketplace.Business.Entities.Service", b =>
