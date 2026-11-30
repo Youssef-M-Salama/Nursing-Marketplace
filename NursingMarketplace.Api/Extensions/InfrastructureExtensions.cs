@@ -54,6 +54,7 @@ public static class InfrastructureExtensions
             .AddEntityFrameworkStores<ApplicationDbContext>()
             .AddDefaultTokenProviders();
 
+        services.AddDataProtection();
         services.AddMemoryCache();
         services.AddHttpContextAccessor();
 
@@ -75,6 +76,9 @@ public static class InfrastructureExtensions
         services.AddScoped<INurseVerificationService, NurseVerificationService>();
         services.AddScoped<INurseDirectoryService, NurseDirectoryService>();
         services.AddScoped<ICurrentNurseAccessor, CurrentNurseAccessor>();
+        services.AddScoped<IPatientService, PatientService>();
+
+        services.AddSingleton<IFieldEncryptor, DataProtectionFieldEncryptor>();
 
         services.AddScoped<DatabaseHealthCheck>();
         services.AddHealthChecks()
