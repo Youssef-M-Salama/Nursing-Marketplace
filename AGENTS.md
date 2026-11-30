@@ -311,12 +311,13 @@ A change is done only when:
 - [x] Admin reference management: specialties, services, governorate/city activation.
 - [x] Admin user directory, detail, activation, deactivation, refresh-token revocation.
 - [x] `RequireAdmin` policy across admin routes.
-- [x] Service-level tests, authorization metadata tests, and response-shape tests (53 tests passing).
+- [x] Nurse profiles, verification, files, and eligibility.
+- [x] Patient profiles with ownership isolation, archive, medical documents, and encrypted care notes.
+- [x] Service-level tests, authorization metadata tests, and response-shape tests (94 tests passing).
 
 ### Not started
 
-- [ ] Nurse profiles, verification, and eligibility.
-- [ ] Patient profiles and addresses.
+- [ ] Patient addresses.
 - [ ] Care requests, discovery, and offers.
 - [ ] Subscriptions and offer limits.
 - [ ] Booking management.
