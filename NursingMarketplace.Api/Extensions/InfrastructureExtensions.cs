@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using NursingMarketplace.Api.HostedServices;
 using NursingMarketplace.Api.Services;
 using NursingMarketplace.Business.Common;
 using NursingMarketplace.Business.Data;
@@ -77,6 +78,11 @@ public static class InfrastructureExtensions
         services.AddScoped<INurseDirectoryService, NurseDirectoryService>();
         services.AddScoped<ICurrentNurseAccessor, CurrentNurseAccessor>();
         services.AddScoped<IPatientService, PatientService>();
+        services.AddScoped<ISettingsService, SettingsService>();
+        services.AddScoped<IEligibilityService, EligibilityService>();
+        services.AddScoped<ICareRequestService, CareRequestService>();
+
+        services.AddHostedService<ExpireRequestsJob>();
 
         services.AddSingleton<IFieldEncryptor, DataProtectionFieldEncryptor>();
 

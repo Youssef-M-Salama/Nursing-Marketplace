@@ -95,6 +95,22 @@ public sealed class PatientService(
         var errors = new ValidationCollector();
         var fields = ValidateFields(request.FullName, request.Gender, request.BirthDate,
             request.Relation, request.CareNotes, clock.UtcNow, errors);
+
+        if (Enum.IsDefined(fields.Gender) && fields.Gender != patient.Gender)
+        {
+            var hasOpenRequest = await db.CareRequests.AnyAsync(
+                r => r.PatientProfileId == patient.Id
+                     && r.Status == RequestStatus.Open,
+                cancellationToken);
+
+            if (hasOpenRequest)
+            {
+                errors.Add(
+                    "gender",
+                    "Gender cannot be changed while the patient has an open care request.");
+            }
+        }
+
         errors.ThrowIfAny();
 
         patient.FullName = fields.FullName;
