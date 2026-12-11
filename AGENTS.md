@@ -313,12 +313,16 @@ A change is done only when:
 - [x] `RequireAdmin` policy across admin routes.
 - [x] Nurse profiles, verification, files, and eligibility.
 - [x] Patient profiles with ownership isolation, archive, medical documents, and encrypted care notes.
-- [x] Service-level tests, authorization metadata tests, and response-shape tests (94 tests passing).
+- [x] Care requests: create, list, detail, update, cancel, and supporting documents.
+- [x] Nurse discovery with gender, area, specialty/service, and availability filters; nurse view hides street address and patient name.
+- [x] Gender matching enforced in one eligibility service; mismatched direct access returns 404.
+- [x] Platform settings with seeded `Request.ExpiryHoursBeforeStart` and a background expiry job.
+- [x] Service-level tests, authorization metadata tests, and response-shape tests (109 tests passing).
 
 ### Not started
 
 - [ ] Patient addresses.
-- [ ] Care requests, discovery, and offers.
+- [ ] Care offers.
 - [ ] Subscriptions and offer limits.
 - [ ] Booking management.
 - [ ] Real-time chat/notifications.
