@@ -1,0 +1,46 @@
+using Microsoft.EntityFrameworkCore;
+using NursingMarketplace.Business.Common;
+using NursingMarketplace.Business.Entities;
+
+namespace NursingMarketplace.Business.Data;
+
+/// <summary>
+/// Idempotent seeder for platform settings. Missing keys are inserted with
+/// their defaults; existing values are left untouched.
+/// </summary>
+public static class PlatformSettingsSeeder
+{
+    public static async Task SeedAsync(
+        ApplicationDbContext db,
+        IClock clock,
+        CancellationToken cancellationToken = default)
+    {
+        var existingKeys = await db.PlatformSettings
+            .Select(s => s.Key)
+            .ToListAsync(cancellationToken);
+
+        var existing = existingKeys.ToHashSet(StringComparer.Ordinal);
+
+        var defaults = new Dictionary<string, string>
+        {
+            [PlatformSettingKeys.RequestExpiryHoursBeforeStart] = "2"
+        };
+
+        foreach (var (key, value) in defaults)
+        {
+            if (existing.Contains(key))
+            {
+                continue;
+            }
+
+            db.PlatformSettings.Add(new PlatformSetting
+            {
+                Key = key,
+                Value = value,
+                UpdatedAt = clock.UtcNow
+            });
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+}

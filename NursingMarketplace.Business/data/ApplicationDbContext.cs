@@ -46,6 +46,12 @@ public class ApplicationDbContext(
 
     public DbSet<PatientDocument> PatientDocuments => Set<PatientDocument>();
 
+    public DbSet<CareRequest> CareRequests => Set<CareRequest>();
+
+    public DbSet<RequestDocument> RequestDocuments => Set<RequestDocument>();
+
+    public DbSet<PlatformSetting> PlatformSettings => Set<PlatformSetting>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -68,6 +74,9 @@ public class ApplicationDbContext(
         ConfigureNurseAvailability(builder);
         ConfigurePatientProfile(builder);
         ConfigurePatientDocument(builder);
+        ConfigureCareRequest(builder);
+        ConfigureRequestDocument(builder);
+        ConfigurePlatformSetting(builder);
     }
 
     public override int SaveChanges()
@@ -694,6 +703,147 @@ public class ApplicationDbContext(
                 .WithMany()
                 .HasForeignKey(d => d.FileId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+
+    private void ConfigureCareRequest(ModelBuilder builder)
+    {
+        builder.Entity<CareRequest>(entity =>
+        {
+            entity.ToTable("CareRequests");
+
+            entity.HasKey(r => r.Id);
+
+            entity.Property(r => r.PatientGender)
+                .HasConversion<string>()
+                .HasMaxLength(10)
+                .IsRequired();
+
+            entity.Property(r => r.ServiceType)
+                .HasConversion<string>()
+                .HasMaxLength(20)
+                .IsRequired();
+
+            entity.Property(r => r.RequiredQualifications)
+                .HasMaxLength(1000);
+
+            entity.Property(r => r.AddressLine)
+                .HasMaxLength(500)
+                .IsRequired();
+
+            entity.Property(r => r.Latitude)
+                .HasPrecision(9, 6);
+
+            entity.Property(r => r.Longitude)
+                .HasPrecision(9, 6);
+
+            entity.Property(r => r.ScheduleNotes)
+                .HasMaxLength(1000);
+
+            entity.Property(r => r.Budget)
+                .HasPrecision(12, 2);
+
+            entity.Property(r => r.Instructions)
+                .HasMaxLength(2000);
+
+            entity.Property(r => r.Status)
+                .HasConversion<string>()
+                .HasMaxLength(20)
+                .HasDefaultValue(RequestStatus.Open)
+                .IsRequired();
+
+            entity.Property(r => r.CreatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            if (Database.ProviderName == "Npgsql.EntityFrameworkCore.PostgreSQL")
+            {
+                entity.Property(r => r.RowVersion)
+                    .IsRowVersion();
+            }
+
+            entity.HasIndex(r => new
+            {
+                r.Status,
+                r.GovernorateId,
+                r.CityId,
+                r.StartAt
+            });
+
+            entity.HasIndex(r => new { r.ClientUserId, r.Status });
+
+            entity.HasIndex(r => new { r.PatientGender, r.SpecialtyId });
+
+            entity.HasOne(r => r.ClientUser)
+                .WithMany()
+                .HasForeignKey(r => r.ClientUserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(r => r.PatientProfile)
+                .WithMany()
+                .HasForeignKey(r => r.PatientProfileId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(r => r.Specialty)
+                .WithMany()
+                .HasForeignKey(r => r.SpecialtyId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(r => r.Service)
+                .WithMany()
+                .HasForeignKey(r => r.ServiceId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(r => r.Governorate)
+                .WithMany()
+                .HasForeignKey(r => r.GovernorateId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(r => r.City)
+                .WithMany()
+                .HasForeignKey(r => r.CityId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+
+    private static void ConfigureRequestDocument(ModelBuilder builder)
+    {
+        builder.Entity<RequestDocument>(entity =>
+        {
+            entity.ToTable("RequestDocuments");
+
+            entity.HasKey(d => new { d.RequestId, d.FileId });
+
+            entity.Property(d => d.CreatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasIndex(d => d.FileId);
+
+            entity.HasOne(d => d.Request)
+                .WithMany(r => r.Documents)
+                .HasForeignKey(d => d.RequestId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(d => d.File)
+                .WithMany()
+                .HasForeignKey(d => d.FileId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+
+    private static void ConfigurePlatformSetting(ModelBuilder builder)
+    {
+        builder.Entity<PlatformSetting>(entity =>
+        {
+            entity.ToTable("PlatformSettings");
+
+            entity.HasKey(s => s.Key);
+
+            entity.Property(s => s.Key)
+                .HasMaxLength(100);
+
+            entity.Property(s => s.Value)
+                .HasMaxLength(500)
+                .IsRequired();
         });
     }
 }

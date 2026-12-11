@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using NursingMarketplace.Business.Common;
 using NursingMarketplace.Business.Data;
 
 namespace NursingMarketplace.Api.Data;
@@ -23,5 +24,8 @@ public static class DatabaseInitializationExtensions
 
         await SeedAdmin.SeedAsync(scope.ServiceProvider);
         await ReferenceDataSeeder.SeedAsync(db);
+
+        var clock = scope.ServiceProvider.GetRequiredService<IClock>();
+        await PlatformSettingsSeeder.SeedAsync(db, clock);
     }
 }
