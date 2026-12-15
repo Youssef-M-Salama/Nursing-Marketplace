@@ -68,4 +68,10 @@ public class NurseProfile
 
     public ICollection<NurseAvailability> Availability { get; set; }
         = new List<NurseAvailability>();
+
+    public ICollection<NurseSubscription> Subscriptions { get; set; }
+        = new List<NurseSubscription>();
+
+    public ICollection<OfferUsage> OfferUsages { get; set; }
+        = new List<OfferUsage>();
 }

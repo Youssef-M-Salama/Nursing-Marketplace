@@ -52,6 +52,12 @@ public class ApplicationDbContext(
 
     public DbSet<PlatformSetting> PlatformSettings => Set<PlatformSetting>();
 
+    public DbSet<SubscriptionPlan> SubscriptionPlans => Set<SubscriptionPlan>();
+
+    public DbSet<NurseSubscription> NurseSubscriptions => Set<NurseSubscription>();
+
+    public DbSet<OfferUsage> OfferUsages => Set<OfferUsage>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -77,6 +83,9 @@ public class ApplicationDbContext(
         ConfigureCareRequest(builder);
         ConfigureRequestDocument(builder);
         ConfigurePlatformSetting(builder);
+        ConfigureSubscriptionPlan(builder);
+        ConfigureNurseSubscription(builder);
+        ConfigureOfferUsage(builder);
     }
 
     public override int SaveChanges()
@@ -844,6 +853,118 @@ public class ApplicationDbContext(
             entity.Property(s => s.Value)
                 .HasMaxLength(500)
                 .IsRequired();
+        });
+    }
+
+    private static void ConfigureSubscriptionPlan(ModelBuilder builder)
+    {
+        builder.Entity<SubscriptionPlan>(entity =>
+        {
+            entity.ToTable("SubscriptionPlans");
+
+            entity.HasKey(p => p.Id);
+
+            entity.Property(p => p.Name)
+                .HasMaxLength(100)
+                .IsRequired();
+
+            entity.Property(p => p.Price)
+                .HasPrecision(12, 2);
+
+            entity.Property(p => p.QuotaPeriod)
+                .HasConversion<string>()
+                .HasMaxLength(20)
+                .IsRequired();
+
+            entity.Property(p => p.CreatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasIndex(p => p.IsActive);
+        });
+    }
+
+    private void ConfigureNurseSubscription(ModelBuilder builder)
+    {
+        builder.Entity<NurseSubscription>(entity =>
+        {
+            entity.ToTable("NurseSubscriptions");
+
+            entity.HasKey(s => s.Id);
+
+            entity.Property(s => s.PlanName)
+                .HasMaxLength(100)
+                .IsRequired();
+
+            entity.Property(s => s.Price)
+                .HasPrecision(12, 2);
+
+            entity.Property(s => s.QuotaPeriod)
+                .HasConversion<string>()
+                .HasMaxLength(20)
+                .IsRequired();
+
+            entity.Property(s => s.Status)
+                .HasConversion<string>()
+                .HasMaxLength(20)
+                .IsRequired();
+
+            entity.Property(s => s.CreatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            if (Database.ProviderName == "Npgsql.EntityFrameworkCore.PostgreSQL")
+            {
+                entity.Property(s => s.RowVersion)
+                    .IsRowVersion();
+            }
+
+            entity.HasIndex(s => new { s.NurseProfileId, s.Status });
+
+            entity.HasIndex(s => new { s.NurseProfileId, s.StartsAt });
+
+            entity.HasOne(s => s.NurseProfile)
+                .WithMany(p => p.Subscriptions)
+                .HasForeignKey(s => s.NurseProfileId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(s => s.Plan)
+                .WithMany(p => p.Subscriptions)
+                .HasForeignKey(s => s.PlanId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(s => s.GrantedByUser)
+                .WithMany()
+                .HasForeignKey(s => s.GrantedByUserId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+    }
+
+    private static void ConfigureOfferUsage(ModelBuilder builder)
+    {
+        builder.Entity<OfferUsage>(entity =>
+        {
+            entity.ToTable("OfferUsage");
+
+            entity.HasKey(u => u.Id);
+
+            entity.Property(u => u.PeriodKey)
+                .HasMaxLength(10)
+                .IsRequired();
+
+            entity.HasIndex(u => new { u.NurseProfileId, u.PeriodKey });
+
+            entity.HasIndex(u => u.NurseSubscriptionId);
+
+            entity.HasIndex(u => u.OfferId);
+
+            entity.HasOne(u => u.NurseSubscription)
+                .WithMany(s => s.Usages)
+                .HasForeignKey(u => u.NurseSubscriptionId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(u => u.NurseProfile)
+                .WithMany(p => p.OfferUsages)
+                .HasForeignKey(u => u.NurseProfileId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

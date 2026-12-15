@@ -758,6 +758,110 @@ namespace NursingMarketplace.Business.Migrations
                     b.ToTable("NurseServiceAreas", (string)null);
                 });
 
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.NurseSubscription", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<DateTime?>("EndsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("GrantedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsUnlimited")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("NurseProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("OfferQuota")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PlanId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PlanName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<string>("QuotaPeriod")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<DateTime>("StartsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GrantedByUserId");
+
+                    b.HasIndex("PlanId");
+
+                    b.HasIndex("NurseProfileId", "StartsAt");
+
+                    b.HasIndex("NurseProfileId", "Status");
+
+                    b.ToTable("NurseSubscriptions", (string)null);
+                });
+
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.OfferUsage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("NurseProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("NurseSubscriptionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OfferId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PeriodKey")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<DateTime>("UsedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NurseSubscriptionId");
+
+                    b.HasIndex("OfferId");
+
+                    b.HasIndex("NurseProfileId", "PeriodKey");
+
+                    b.ToTable("OfferUsage", (string)null);
+                });
+
             modelBuilder.Entity("NursingMarketplace.Business.Entities.OtpCode", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1060,6 +1164,58 @@ namespace NursingMarketplace.Business.Migrations
                     b.ToTable("Specialties", (string)null);
                 });
 
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.SubscriptionPlan", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<int?>("DurationDays")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsFree")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsUnlimited")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int?>("OfferQuota")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<string>("QuotaPeriod")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsActive");
+
+                    b.ToTable("SubscriptionPlans", (string)null);
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
@@ -1313,6 +1469,51 @@ namespace NursingMarketplace.Business.Migrations
                     b.Navigation("NurseProfile");
                 });
 
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.NurseSubscription", b =>
+                {
+                    b.HasOne("NursingMarketplace.Business.Entities.ApplicationUser", "GrantedByUser")
+                        .WithMany()
+                        .HasForeignKey("GrantedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("NursingMarketplace.Business.Entities.NurseProfile", "NurseProfile")
+                        .WithMany("Subscriptions")
+                        .HasForeignKey("NurseProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("NursingMarketplace.Business.Entities.SubscriptionPlan", "Plan")
+                        .WithMany("Subscriptions")
+                        .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("GrantedByUser");
+
+                    b.Navigation("NurseProfile");
+
+                    b.Navigation("Plan");
+                });
+
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.OfferUsage", b =>
+                {
+                    b.HasOne("NursingMarketplace.Business.Entities.NurseProfile", "NurseProfile")
+                        .WithMany("OfferUsages")
+                        .HasForeignKey("NurseProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("NursingMarketplace.Business.Entities.NurseSubscription", "NurseSubscription")
+                        .WithMany("Usages")
+                        .HasForeignKey("NurseSubscriptionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("NurseProfile");
+
+                    b.Navigation("NurseSubscription");
+                });
+
             modelBuilder.Entity("NursingMarketplace.Business.Entities.OtpCode", b =>
                 {
                     b.HasOne("NursingMarketplace.Business.Entities.ApplicationUser", "User")
@@ -1433,11 +1634,20 @@ namespace NursingMarketplace.Business.Migrations
 
                     b.Navigation("Documents");
 
+                    b.Navigation("OfferUsages");
+
                     b.Navigation("Rates");
 
                     b.Navigation("ServiceAreas");
 
                     b.Navigation("Services");
+
+                    b.Navigation("Subscriptions");
+                });
+
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.NurseSubscription", b =>
+                {
+                    b.Navigation("Usages");
                 });
 
             modelBuilder.Entity("NursingMarketplace.Business.Entities.PatientProfile", b =>
@@ -1453,6 +1663,11 @@ namespace NursingMarketplace.Business.Migrations
             modelBuilder.Entity("NursingMarketplace.Business.Entities.Specialty", b =>
                 {
                     b.Navigation("ServiceSpecialties");
+                });
+
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.SubscriptionPlan", b =>
+                {
+                    b.Navigation("Subscriptions");
                 });
 #pragma warning restore 612, 618
         }

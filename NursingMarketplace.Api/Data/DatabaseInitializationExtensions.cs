@@ -27,5 +27,6 @@ public static class DatabaseInitializationExtensions
 
         var clock = scope.ServiceProvider.GetRequiredService<IClock>();
         await PlatformSettingsSeeder.SeedAsync(db, clock);
+        await SubscriptionPlanSeeder.SeedAsync(db, clock);
     }
 }

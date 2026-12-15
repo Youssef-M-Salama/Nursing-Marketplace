@@ -23,7 +23,9 @@ public static class PlatformSettingsSeeder
 
         var defaults = new Dictionary<string, string>
         {
-            [PlatformSettingKeys.RequestExpiryHoursBeforeStart] = "2"
+            [PlatformSettingKeys.RequestExpiryHoursBeforeStart] = "2",
+            [PlatformSettingKeys.QuotaTimeZone] = "Africa/Cairo",
+            [PlatformSettingKeys.QuotaRefundOnWithdraw] = "false"
         };
 
         foreach (var (key, value) in defaults)
