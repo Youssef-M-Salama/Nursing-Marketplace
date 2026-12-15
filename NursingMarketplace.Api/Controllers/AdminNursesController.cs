@@ -5,6 +5,7 @@ using NursingMarketplace.Api.Validation;
 using NursingMarketplace.Business.Common;
 using NursingMarketplace.Business.Dtos.Admin;
 using NursingMarketplace.Business.Dtos.Common;
+using NursingMarketplace.Business.Dtos.Subscription;
 using NursingMarketplace.Business.Services.Abstractions;
 
 namespace NursingMarketplace.Api.Controllers;
@@ -17,6 +18,7 @@ namespace NursingMarketplace.Api.Controllers;
 [Route("api/v1/admin/nurses")]
 public sealed class AdminNursesController(
     INurseVerificationService nurseVerificationService,
+    ISubscriptionService subscriptionService,
     ICurrentUser currentUser) : ControllerBase
 {
     /// <summary>
@@ -272,6 +274,48 @@ public sealed class AdminNursesController(
                 actorId,
                 ipAddress,
                 cancellationToken));
+
+    /// <summary>
+    /// Grants a subscription plan to a nurse manually. Audit logged.
+    /// </summary>
+    /// <param name="id">Nurse profile identifier.</param>
+    /// <param name="request">Plan to grant.</param>
+    /// <param name="cancellationToken">Request cancellation token.</param>
+    /// <response code="200">Subscription granted.</response>
+    /// <response code="401"><c>UNAUTHORIZED</c>: access token is missing or invalid.</response>
+    /// <response code="403"><c>FORBIDDEN</c>: authenticated user is not an admin.</response>
+    /// <response code="404"><c>NURSE_NOT_FOUND</c>: nurse profile was not found.</response>
+    /// <response code="404"><c>PLAN_NOT_FOUND</c>: subscription plan was not found.</response>
+    [HttpPost("{id:guid}/subscription")]
+    [ProblemResponseExample(401, "UNAUTHORIZED", "Unauthorized")]
+    [ProblemResponseExample(403, "FORBIDDEN", "Forbidden")]
+    [ProblemResponseExample(404, "NURSE_NOT_FOUND", "The nurse profile was not found.")]
+    [ProblemResponseExample(404, "PLAN_NOT_FOUND", "The subscription plan was not found.")]
+    [ProducesResponseType(typeof(NurseSubscriptionResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GrantSubscription(
+        Guid id,
+        GrantSubscriptionRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (currentUser.UserId is not { } actorId)
+        {
+            return ProblemResults.Unauthorized();
+        }
+
+        var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
+
+        var result = await subscriptionService.GrantAsync(
+            id,
+            request.PlanId,
+            actorId,
+            ipAddress,
+            cancellationToken);
+
+        return Ok(result);
+    }
 
     private async Task<IActionResult> TransitionAsync(
         Guid id,
