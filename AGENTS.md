@@ -317,13 +317,14 @@ A change is done only when:
 - [x] Nurse discovery with gender, area, specialty/service, and availability filters; nurse view hides street address and patient name.
 - [x] Gender matching enforced in one eligibility service; mismatched direct access returns 404.
 - [x] Platform settings with seeded `Request.ExpiryHoursBeforeStart` and a background expiry job.
-- [x] Service-level tests, authorization metadata tests, and response-shape tests (109 tests passing).
+- [x] Subscription plans, nurse subscriptions, Free-plan bootstrap on approval, and admin manual grants.
+- [x] Offer quota engine with daily/per-subscription periods, Cairo reset, snapshots, and expiry job.
+- [x] Service-level tests, authorization metadata tests, and response-shape tests (121 tests passing).
 
 ### Not started
 
 - [ ] Patient addresses.
 - [ ] Care offers.
-- [ ] Subscriptions and offer limits.
 - [ ] Booking management.
 - [ ] Real-time chat/notifications.
 - [ ] Payments and settlements.
