@@ -14,6 +14,7 @@ public sealed class NurseVerificationService(
     ApplicationDbContext db,
     IAuditService auditService,
     INotificationService notificationService,
+    ISubscriptionService subscriptionService,
     IClock clock) : INurseVerificationService
 {
     public async Task<PagedResponse<AdminNurseListItemResponse>> GetNursesAsync(
@@ -216,7 +217,18 @@ public sealed class NurseVerificationService(
         profile.ReviewedAt = clock.UtcNow;
         profile.UpdatedAt = clock.UtcNow;
 
+        await using var transaction = await db.Database.BeginTransactionAsync(
+            cancellationToken);
+
         await db.SaveChangesAsync(cancellationToken);
+
+        if (profile.Status == NurseStatus.Approved)
+        {
+            await subscriptionService.ResolveEffectiveAsync(
+                profile.Id,
+                createFreeIfMissing: true,
+                cancellationToken);
+        }
 
         await auditService.LogAsync(
             actorUserId,
@@ -239,6 +251,8 @@ public sealed class NurseVerificationService(
             notificationBody,
             new { NurseProfileId = profile.Id, Status = profile.Status.ToString() },
             cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
 
         return await BuildDetailAsync(profile.Id, cancellationToken);
     }

@@ -142,6 +142,8 @@ internal sealed class TestHost : IAsyncDisposable
         services.AddScoped<ISettingsService, SettingsService>();
         services.AddScoped<IEligibilityService, EligibilityService>();
         services.AddScoped<ICareRequestService, CareRequestService>();
+        services.AddScoped<ISubscriptionService, SubscriptionService>();
+        services.AddScoped<IQuotaService, QuotaService>();
         services.AddSingleton<IFieldEncryptor, DataProtectionFieldEncryptor>();
 
         services.AddApiAuthorization();
@@ -170,6 +172,7 @@ internal sealed class TestHost : IAsyncDisposable
 
         await ReferenceDataSeeder.SeedAsync(db);
         await PlatformSettingsSeeder.SeedAsync(db, clock);
+        await SubscriptionPlanSeeder.SeedAsync(db, clock);
 
         return new TestHost(
             connection,
