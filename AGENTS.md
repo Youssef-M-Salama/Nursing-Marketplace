@@ -319,12 +319,12 @@ A change is done only when:
 - [x] Platform settings with seeded `Request.ExpiryHoursBeforeStart` and a background expiry job.
 - [x] Subscription plans, nurse subscriptions, Free-plan bootstrap on approval, and admin manual grants.
 - [x] Offer quota engine with daily/per-subscription periods, Cairo reset, snapshots, and expiry job.
-- [x] Service-level tests, authorization metadata tests, and response-shape tests (121 tests passing).
+- [x] Care offers: submit with quota consumption, duplicate guard, edit/withdraw, nurse offer list, client comparison/sorting/rejection, and closing on request cancel/expiry.
+- [x] Service-level tests, authorization metadata tests, and response-shape tests (141 tests passing).
 
 ### Not started
 
 - [ ] Patient addresses.
-- [ ] Care offers.
 - [ ] Booking management.
 - [ ] Real-time chat/notifications.
 - [ ] Payments and settlements.
