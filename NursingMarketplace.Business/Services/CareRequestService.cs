@@ -249,10 +249,27 @@ public sealed class CareRequestService(
                 "Only open care requests can be cancelled.");
         }
 
+        var now = clock.UtcNow;
+
+        await using var transaction = await db.Database.BeginTransactionAsync(
+            cancellationToken);
+
         entity.Status = RequestStatus.Cancelled;
-        entity.UpdatedAt = clock.UtcNow;
+        entity.UpdatedAt = now;
+
+        var activeOffers = await db.Offers
+            .Where(o => o.CareRequestId == entity.Id
+                && o.Status == OfferStatus.Active)
+            .ToListAsync(cancellationToken);
+
+        foreach (var offer in activeOffers)
+        {
+            offer.Status = OfferStatus.Closed;
+            offer.UpdatedAt = now;
+        }
 
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return new MessageResponse { Message = "Care request cancelled." };
     }
@@ -463,14 +480,40 @@ public sealed class CareRequestService(
     {
         var now = clock.UtcNow;
 
-        return await db.CareRequests
+        var dueIds = await db.CareRequests
             .Where(r => r.Status == RequestStatus.Open
                 && r.ExpiresAt <= now)
+            .Select(r => r.Id)
+            .ToListAsync(cancellationToken);
+
+        if (dueIds.Count == 0)
+        {
+            return 0;
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(
+            cancellationToken);
+
+        await db.Offers
+            .Where(o => o.Status == OfferStatus.Active
+                && dueIds.Contains(o.CareRequestId))
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(o => o.Status, OfferStatus.Expired)
+                    .SetProperty(o => o.UpdatedAt, (DateTime?)now),
+                cancellationToken);
+
+        await db.CareRequests
+            .Where(r => dueIds.Contains(r.Id))
             .ExecuteUpdateAsync(
                 setters => setters
                     .SetProperty(r => r.Status, RequestStatus.Expired)
                     .SetProperty(r => r.UpdatedAt, (DateTime?)now),
                 cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return dueIds.Count;
     }
 
     private async Task<int> GetExpiryHoursAsync(CancellationToken cancellationToken)

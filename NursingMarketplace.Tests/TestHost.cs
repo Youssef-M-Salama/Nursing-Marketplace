@@ -144,6 +144,7 @@ internal sealed class TestHost : IAsyncDisposable
         services.AddScoped<ICareRequestService, CareRequestService>();
         services.AddScoped<ISubscriptionService, SubscriptionService>();
         services.AddScoped<IQuotaService, QuotaService>();
+        services.AddScoped<IOfferService, OfferService>();
         services.AddSingleton<IFieldEncryptor, DataProtectionFieldEncryptor>();
 
         services.AddApiAuthorization();

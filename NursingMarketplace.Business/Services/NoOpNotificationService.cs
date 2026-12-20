@@ -12,4 +12,11 @@ public sealed class NoOpNotificationService : INotificationService
         object? data = null,
         CancellationToken cancellationToken = default)
         => Task.CompletedTask;
+
+    public Task OfferReceivedAsync(
+        Guid clientUserId,
+        Guid offerId,
+        Guid careRequestId,
+        CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
 }

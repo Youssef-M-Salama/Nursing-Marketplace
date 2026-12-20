@@ -17,4 +17,10 @@ public interface INotificationService
         string body,
         object? data = null,
         CancellationToken cancellationToken = default);
+
+    Task OfferReceivedAsync(
+        Guid clientUserId,
+        Guid offerId,
+        Guid careRequestId,
+        CancellationToken cancellationToken = default);
 }
