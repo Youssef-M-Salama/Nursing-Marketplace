@@ -74,4 +74,7 @@ public class NurseProfile
 
     public ICollection<OfferUsage> OfferUsages { get; set; }
         = new List<OfferUsage>();
+
+    public ICollection<Offer> Offers { get; set; }
+        = new List<Offer>();
 }

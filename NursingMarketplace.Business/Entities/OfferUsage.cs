@@ -17,4 +17,6 @@ public class OfferUsage
     public NurseSubscription NurseSubscription { get; set; } = null!;
 
     public NurseProfile NurseProfile { get; set; } = null!;
+
+    public Offer Offer { get; set; } = null!;
 }

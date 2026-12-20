@@ -828,6 +828,73 @@ namespace NursingMarketplace.Business.Migrations
                     b.ToTable("NurseSubscriptions", (string)null);
                 });
 
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.Offer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AvailabilityNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("CareRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<string>("Intro")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("NurseProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<string>("PricingUnit")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Active");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CareRequestId", "NurseProfileId")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 'Active'");
+
+                    b.HasIndex("CareRequestId", "Status");
+
+                    b.HasIndex("NurseProfileId", "Status");
+
+                    b.ToTable("Offers", (string)null);
+                });
+
             modelBuilder.Entity("NursingMarketplace.Business.Entities.OfferUsage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -855,7 +922,8 @@ namespace NursingMarketplace.Business.Migrations
 
                     b.HasIndex("NurseSubscriptionId");
 
-                    b.HasIndex("OfferId");
+                    b.HasIndex("OfferId")
+                        .IsUnique();
 
                     b.HasIndex("NurseProfileId", "PeriodKey");
 
@@ -1495,6 +1563,25 @@ namespace NursingMarketplace.Business.Migrations
                     b.Navigation("Plan");
                 });
 
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.Offer", b =>
+                {
+                    b.HasOne("NursingMarketplace.Business.Entities.CareRequest", "CareRequest")
+                        .WithMany("Offers")
+                        .HasForeignKey("CareRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("NursingMarketplace.Business.Entities.NurseProfile", "NurseProfile")
+                        .WithMany("Offers")
+                        .HasForeignKey("NurseProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CareRequest");
+
+                    b.Navigation("NurseProfile");
+                });
+
             modelBuilder.Entity("NursingMarketplace.Business.Entities.OfferUsage", b =>
                 {
                     b.HasOne("NursingMarketplace.Business.Entities.NurseProfile", "NurseProfile")
@@ -1509,9 +1596,17 @@ namespace NursingMarketplace.Business.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("NursingMarketplace.Business.Entities.Offer", "Offer")
+                        .WithOne("OfferUsage")
+                        .HasForeignKey("NursingMarketplace.Business.Entities.OfferUsage", "OfferId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.Navigation("NurseProfile");
 
                     b.Navigation("NurseSubscription");
+
+                    b.Navigation("Offer");
                 });
 
             modelBuilder.Entity("NursingMarketplace.Business.Entities.OtpCode", b =>
@@ -1621,6 +1716,8 @@ namespace NursingMarketplace.Business.Migrations
             modelBuilder.Entity("NursingMarketplace.Business.Entities.CareRequest", b =>
                 {
                     b.Navigation("Documents");
+
+                    b.Navigation("Offers");
                 });
 
             modelBuilder.Entity("NursingMarketplace.Business.Entities.Governorate", b =>
@@ -1636,6 +1733,8 @@ namespace NursingMarketplace.Business.Migrations
 
                     b.Navigation("OfferUsages");
 
+                    b.Navigation("Offers");
+
                     b.Navigation("Rates");
 
                     b.Navigation("ServiceAreas");
@@ -1648,6 +1747,11 @@ namespace NursingMarketplace.Business.Migrations
             modelBuilder.Entity("NursingMarketplace.Business.Entities.NurseSubscription", b =>
                 {
                     b.Navigation("Usages");
+                });
+
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.Offer", b =>
+                {
+                    b.Navigation("OfferUsage");
                 });
 
             modelBuilder.Entity("NursingMarketplace.Business.Entities.PatientProfile", b =>

@@ -64,4 +64,7 @@ public class CareRequest
 
     public ICollection<RequestDocument> Documents { get; set; }
         = new List<RequestDocument>();
+
+    public ICollection<Offer> Offers { get; set; }
+        = new List<Offer>();
 }

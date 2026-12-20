@@ -58,6 +58,8 @@ public class ApplicationDbContext(
 
     public DbSet<OfferUsage> OfferUsages => Set<OfferUsage>();
 
+    public DbSet<Offer> Offers => Set<Offer>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -86,6 +88,7 @@ public class ApplicationDbContext(
         ConfigureSubscriptionPlan(builder);
         ConfigureNurseSubscription(builder);
         ConfigureOfferUsage(builder);
+        ConfigureOffer(builder);
     }
 
     public override int SaveChanges()
@@ -954,8 +957,6 @@ public class ApplicationDbContext(
 
             entity.HasIndex(u => u.NurseSubscriptionId);
 
-            entity.HasIndex(u => u.OfferId);
-
             entity.HasOne(u => u.NurseSubscription)
                 .WithMany(s => s.Usages)
                 .HasForeignKey(u => u.NurseSubscriptionId)
@@ -964,6 +965,71 @@ public class ApplicationDbContext(
             entity.HasOne(u => u.NurseProfile)
                 .WithMany(p => p.OfferUsages)
                 .HasForeignKey(u => u.NurseProfileId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(u => u.Offer)
+                .WithOne(o => o.OfferUsage)
+                .HasForeignKey<OfferUsage>(u => u.OfferId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
+    private void ConfigureOffer(ModelBuilder builder)
+    {
+        builder.Entity<Offer>(entity =>
+        {
+            entity.ToTable("Offers");
+
+            entity.HasKey(o => o.Id);
+
+            entity.Property(o => o.Price)
+                .HasPrecision(12, 2);
+
+            entity.Property(o => o.PricingUnit)
+                .HasConversion<string>()
+                .HasMaxLength(20)
+                .IsRequired();
+
+            entity.Property(o => o.AvailabilityNote)
+                .HasMaxLength(500);
+
+            entity.Property(o => o.Intro)
+                .HasMaxLength(1000);
+
+            entity.Property(o => o.Notes)
+                .HasMaxLength(1000);
+
+            entity.Property(o => o.Status)
+                .HasConversion<string>()
+                .HasMaxLength(20)
+                .HasDefaultValue(OfferStatus.Active)
+                .IsRequired();
+
+            entity.Property(o => o.CreatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            if (Database.ProviderName == "Npgsql.EntityFrameworkCore.PostgreSQL")
+            {
+                entity.Property(o => o.RowVersion)
+                    .IsRowVersion();
+            }
+
+            entity.HasIndex(o => new { o.CareRequestId, o.NurseProfileId })
+                .IsUnique()
+                .HasFilter("\"Status\" = 'Active'");
+
+            entity.HasIndex(o => new { o.CareRequestId, o.Status });
+
+            entity.HasIndex(o => new { o.NurseProfileId, o.Status });
+
+            entity.HasOne(o => o.CareRequest)
+                .WithMany(r => r.Offers)
+                .HasForeignKey(o => o.CareRequestId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(o => o.NurseProfile)
+                .WithMany(p => p.Offers)
+                .HasForeignKey(o => o.NurseProfileId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }
