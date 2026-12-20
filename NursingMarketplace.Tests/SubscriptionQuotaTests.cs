@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NursingMarketplace.Business.Common;
 using NursingMarketplace.Business.Data;
+using NursingMarketplace.Business.Entities;
 using NursingMarketplace.Business.Enums;
 using NursingMarketplace.Business.Services.Abstractions;
 
@@ -27,13 +28,19 @@ public sealed class SubscriptionQuotaTests
             await db.SaveChangesAsync();
         }
 
+        var offerIds = new List<Guid>();
+        for (var i = 0; i < 4; i++)
+        {
+            offerIds.Add(await CreateOfferAsync(host, nurse.ProfileId));
+        }
+
         using (var scope = host.CreateScope())
         {
             var quota = scope.ServiceProvider.GetRequiredService<IQuotaService>();
 
             for (var i = 0; i < 3; i++)
             {
-                await quota.ConsumeAsync(nurse.ProfileId, Guid.CreateVersion7());
+                await quota.ConsumeAsync(nurse.ProfileId, offerIds[i]);
             }
 
             var status = await quota.GetStatusAsync(nurse.ProfileId);
@@ -45,7 +52,7 @@ public sealed class SubscriptionQuotaTests
             var exception = await Assert.ThrowsAsync<BusinessException>(
                 () => quota.ConsumeAsync(
                     nurse.ProfileId,
-                    Guid.CreateVersion7()));
+                    offerIds[3]));
 
             Assert.Equal("QUOTA_EXCEEDED", exception.Code);
             Assert.Equal(409, exception.StatusCode);
@@ -160,12 +167,18 @@ public sealed class SubscriptionQuotaTests
             host,
             Gender.Female);
 
+        var offerIds = new List<Guid>();
+        for (var i = 0; i < 3; i++)
+        {
+            offerIds.Add(await CreateOfferAsync(host, nurse.ProfileId));
+        }
+
         using (var scope = host.CreateScope())
         {
             var quota = scope.ServiceProvider.GetRequiredService<IQuotaService>();
 
-            await quota.ConsumeAsync(nurse.ProfileId, Guid.CreateVersion7());
-            await quota.ConsumeAsync(nurse.ProfileId, Guid.CreateVersion7());
+            await quota.ConsumeAsync(nurse.ProfileId, offerIds[0]);
+            await quota.ConsumeAsync(nurse.ProfileId, offerIds[1]);
 
             var beforeReset = await quota.GetStatusAsync(nurse.ProfileId);
 
@@ -187,7 +200,7 @@ public sealed class SubscriptionQuotaTests
             Assert.Equal(0, afterReset.Used);
             Assert.Equal(2, afterReset.Remaining);
 
-            await quota.ConsumeAsync(nurse.ProfileId, Guid.CreateVersion7());
+            await quota.ConsumeAsync(nurse.ProfileId, offerIds[2]);
 
             var consumed = await quota.GetStatusAsync(nurse.ProfileId);
 
@@ -203,20 +216,26 @@ public sealed class SubscriptionQuotaTests
             host,
             Gender.Female);
 
+        var offerIds = new List<Guid>();
+        for (var i = 0; i < 3; i++)
+        {
+            offerIds.Add(await CreateOfferAsync(host, nurse.ProfileId));
+        }
+
         using (var scope = host.CreateScope())
         {
             var quota = scope.ServiceProvider.GetRequiredService<IQuotaService>();
-            await quota.ConsumeAsync(nurse.ProfileId, Guid.CreateVersion7());
+            await quota.ConsumeAsync(nurse.ProfileId, offerIds[0]);
         }
 
-        async Task<bool> TryConsumeAsync()
+        async Task<bool> TryConsumeAsync(Guid offerId)
         {
             using var scope = host.CreateScope();
             var quota = scope.ServiceProvider.GetRequiredService<IQuotaService>();
 
             try
             {
-                await quota.ConsumeAsync(nurse.ProfileId, Guid.CreateVersion7());
+                await quota.ConsumeAsync(nurse.ProfileId, offerId);
                 return true;
             }
             catch (BusinessException exception)
@@ -227,10 +246,36 @@ public sealed class SubscriptionQuotaTests
         }
 
         var results = await Task.WhenAll(
-            Task.Run(TryConsumeAsync),
-            Task.Run(TryConsumeAsync));
+            Task.Run(() => TryConsumeAsync(offerIds[1])),
+            Task.Run(() => TryConsumeAsync(offerIds[2])));
 
         Assert.Equal(1, results.Count(result => result));
         Assert.Equal(1, results.Count(result => !result));
+    }
+
+    private static async Task<Guid> CreateOfferAsync(
+        TestHost host,
+        Guid nurseProfileId)
+    {
+        var request = await OfferTestHelpers.CreateOpenRequestAsync(host);
+
+        using var scope = host.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+        var offer = new Offer
+        {
+            Id = Guid.CreateVersion7(),
+            CareRequestId = request.RequestId,
+            NurseProfileId = nurseProfileId,
+            Price = 100m,
+            PricingUnit = PricingUnit.Visit,
+            Status = OfferStatus.Active,
+            CreatedAt = host.Clock.UtcNow
+        };
+
+        db.Offers.Add(offer);
+        await db.SaveChangesAsync();
+
+        return offer.Id;
     }
 }
