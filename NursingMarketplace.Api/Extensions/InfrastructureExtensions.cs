@@ -83,6 +83,7 @@ public static class InfrastructureExtensions
         services.AddScoped<ICareRequestService, CareRequestService>();
         services.AddScoped<ISubscriptionService, SubscriptionService>();
         services.AddScoped<IQuotaService, QuotaService>();
+        services.AddScoped<IOfferService, OfferService>();
 
         services.AddHostedService<ExpireRequestsJob>();
         services.AddHostedService<ExpireSubscriptionsJob>();
