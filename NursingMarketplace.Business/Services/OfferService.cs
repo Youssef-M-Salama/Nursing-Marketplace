@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
 using NursingMarketplace.Business.Common;
 using NursingMarketplace.Business.Data;
+using NursingMarketplace.Business.Dtos.Booking;
 using NursingMarketplace.Business.Dtos.Common;
 using NursingMarketplace.Business.Dtos.Offer;
 using NursingMarketplace.Business.Entities;
@@ -16,9 +17,14 @@ public sealed class OfferService(
     IEligibilityService eligibility,
     IQuotaService quota,
     ISettingsService settings,
-    INotificationService notificationService) : IOfferService
+    INotificationService notificationService,
+    IBookingService bookingService) : IOfferService
 {
     private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> SubmitGates = new();
+
+    private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> AcceptRequestGates = new();
+
+    private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> AcceptNurseGates = new();
 
     public async Task<OfferResponse> SubmitAsync(
         Guid nurseUserId,
@@ -343,6 +349,196 @@ public sealed class OfferService(
         return new MessageResponse { Message = "Offer rejected." };
     }
 
+    public async Task<BookingResponse> AcceptAsync(
+        Guid clientUserId,
+        Guid offerId,
+        CancellationToken cancellationToken = default)
+    {
+        var target = await db.Offers
+            .AsNoTracking()
+            .Where(o => o.Id == offerId)
+            .Select(o => new { o.CareRequestId, o.NurseProfileId })
+            .SingleOrDefaultAsync(cancellationToken)
+            ?? throw OfferNotFound();
+
+        var requestGate = AcceptRequestGates.GetOrAdd(
+            target.CareRequestId,
+            _ => new SemaphoreSlim(1, 1));
+        var nurseGate = AcceptNurseGates.GetOrAdd(
+            target.NurseProfileId,
+            _ => new SemaphoreSlim(1, 1));
+
+        await requestGate.WaitAsync(cancellationToken);
+
+        try
+        {
+            await nurseGate.WaitAsync(cancellationToken);
+
+            try
+            {
+                return await AcceptCoreAsync(
+                    clientUserId,
+                    offerId,
+                    cancellationToken);
+            }
+            finally
+            {
+                nurseGate.Release();
+            }
+        }
+        finally
+        {
+            requestGate.Release();
+        }
+    }
+
+    private async Task<BookingResponse> AcceptCoreAsync(
+        Guid clientUserId,
+        Guid offerId,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(
+            cancellationToken);
+
+        var offer = await db.Offers
+            .Include(o => o.CareRequest)
+            .Include(o => o.NurseProfile)
+            .SingleOrDefaultAsync(o => o.Id == offerId, cancellationToken)
+            ?? throw OfferNotFound();
+
+        var request = offer.CareRequest;
+        var nurse = offer.NurseProfile;
+
+        if (request.ClientUserId != clientUserId)
+        {
+            throw OfferNotFound();
+        }
+
+        if (offer.Status != OfferStatus.Active)
+        {
+            throw OfferNotActive();
+        }
+
+        if (request.Status != RequestStatus.Open)
+        {
+            throw RequestClosed();
+        }
+
+        eligibility.EnsureNurseCanServe(nurse, request);
+
+        if (nurse.Status == NurseStatus.Suspended)
+        {
+            throw BusinessException.Forbidden(
+                "NURSE_NOT_APPROVED",
+                "Only approved nurses can perform this action.");
+        }
+
+        var overlaps = await db.Bookings.AnyAsync(
+            b => b.NurseProfileId == nurse.Id
+                && b.Status != BookingStatus.Cancelled
+                && b.StartAt < request.EndAt
+                && b.EndAt > request.StartAt,
+            cancellationToken);
+
+        if (overlaps)
+        {
+            throw BusinessException.Conflict(
+                "BOOKING_OVERLAP",
+                "The nurse already has an overlapping booking.");
+        }
+
+        var now = clock.UtcNow;
+
+        var booking = new Booking
+        {
+            Id = Guid.CreateVersion7(),
+            CareRequestId = request.Id,
+            OfferId = offer.Id,
+            ClientUserId = request.ClientUserId,
+            NurseProfileId = nurse.Id,
+            PatientProfileId = request.PatientProfileId,
+            ServiceType = request.ServiceType,
+            Price = offer.Price,
+            PricingUnit = offer.PricingUnit,
+            StartAt = request.StartAt,
+            EndAt = request.EndAt,
+            AddressLine = request.AddressLine,
+            CityId = request.CityId,
+            Status = BookingStatus.Confirmed,
+            IsFlaggedForReview = false,
+            CreatedAt = now
+        };
+
+        db.Bookings.Add(booking);
+
+        offer.Status = OfferStatus.Accepted;
+        offer.UpdatedAt = now;
+
+        request.Status = RequestStatus.Booked;
+        request.UpdatedAt = now;
+
+        var otherOffers = await db.Offers
+            .Include(o => o.NurseProfile)
+            .Where(o => o.CareRequestId == request.Id
+                && o.Id != offer.Id
+                && o.Status == OfferStatus.Active)
+            .ToListAsync(cancellationToken);
+
+        foreach (var otherOffer in otherOffers)
+        {
+            otherOffer.Status = OfferStatus.Closed;
+            otherOffer.UpdatedAt = now;
+        }
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw RequestClosed();
+        }
+        catch (DbUpdateException exception) when (IsUniqueViolation(exception))
+        {
+            throw RequestClosed();
+        }
+
+        await notificationService.SendAsync(
+            nurse.UserId,
+            "OfferAccepted",
+            "Offer accepted",
+            "Your offer has been accepted.",
+            new
+            {
+                BookingId = booking.Id,
+                CareRequestId = request.Id,
+                OfferId = offer.Id
+            },
+            cancellationToken);
+
+        foreach (var otherOffer in otherOffers)
+        {
+            await notificationService.SendAsync(
+                otherOffer.NurseProfile.UserId,
+                "OfferClosed",
+                "Offer closed",
+                "The care request has been booked with another nurse.",
+                new
+                {
+                    OfferId = otherOffer.Id,
+                    CareRequestId = request.Id
+                },
+                cancellationToken);
+        }
+
+        return await bookingService.GetAsync(
+            clientUserId,
+            AppRoles.Client,
+            booking.Id,
+            cancellationToken);
+    }
+
     private async Task<NurseProfile> RequireApprovedNurseAsync(
         Guid nurseUserId,
         CancellationToken cancellationToken)
@@ -524,6 +720,11 @@ public sealed class OfferService(
         => BusinessException.NotFound(
             "REQUEST_NOT_FOUND",
             "The care request was not found.");
+
+    private static BusinessException RequestClosed()
+        => BusinessException.Conflict(
+            "REQUEST_CLOSED",
+            "The care request is no longer open.");
 
     private sealed record ValidatedOffer(
         decimal Price,

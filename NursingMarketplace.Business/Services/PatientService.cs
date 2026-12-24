@@ -103,11 +103,17 @@ public sealed class PatientService(
                      && r.Status == RequestStatus.Open,
                 cancellationToken);
 
-            if (hasOpenRequest)
+            var hasActiveBooking = await db.Bookings.AnyAsync(
+                b => b.PatientProfileId == patient.Id
+                     && (b.Status == BookingStatus.Confirmed
+                         || b.Status == BookingStatus.InProgress),
+                cancellationToken);
+
+            if (hasOpenRequest || hasActiveBooking)
             {
                 errors.Add(
                     "gender",
-                    "Gender cannot be changed while the patient has an open care request.");
+                    "Gender cannot be changed while the patient has an open care request or active booking.");
             }
         }
 

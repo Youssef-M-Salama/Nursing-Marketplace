@@ -163,9 +163,21 @@ public sealed class FileService(
 
         if (!isAdmin && record.OwnerUserId != requesterUserId)
         {
-            throw BusinessException.Forbidden(
-                "FILE_FORBIDDEN",
-                "You are not allowed to access this file.");
+            var canAccessAsBookedNurse = record.Purpose
+                    == FilePurpose.MedicalDocument
+                && await db.PatientDocuments.AnyAsync(
+                    d => d.FileId == record.Id
+                        && db.Bookings.Any(b =>
+                            b.PatientProfileId == d.PatientProfileId
+                            && b.NurseProfile.UserId == requesterUserId),
+                    cancellationToken);
+
+            if (!canAccessAsBookedNurse)
+            {
+                throw BusinessException.Forbidden(
+                    "FILE_FORBIDDEN",
+                    "You are not allowed to access this file.");
+            }
         }
 
         Stream stream;

@@ -15,6 +15,7 @@ public sealed class NurseVerificationService(
     IAuditService auditService,
     INotificationService notificationService,
     ISubscriptionService subscriptionService,
+    IBookingService bookingService,
     IClock clock) : INurseVerificationService
 {
     public async Task<PagedResponse<AdminNurseListItemResponse>> GetNursesAsync(
@@ -227,6 +228,14 @@ public sealed class NurseVerificationService(
             await subscriptionService.ResolveEffectiveAsync(
                 profile.Id,
                 createFreeIfMissing: true,
+                cancellationToken);
+        }
+
+        if (profile.Status == NurseStatus.Suspended)
+        {
+            await bookingService.FlagForNurseAsync(
+                profile.Id,
+                clock.UtcNow,
                 cancellationToken);
         }
 

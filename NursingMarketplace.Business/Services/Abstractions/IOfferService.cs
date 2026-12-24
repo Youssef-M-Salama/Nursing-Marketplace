@@ -1,3 +1,4 @@
+using NursingMarketplace.Business.Dtos.Booking;
 using NursingMarketplace.Business.Dtos.Common;
 using NursingMarketplace.Business.Dtos.Offer;
 using NursingMarketplace.Business.Enums;
@@ -39,6 +40,11 @@ public interface IOfferService
         CancellationToken cancellationToken = default);
 
     Task<MessageResponse> RejectAsync(
+        Guid clientUserId,
+        Guid offerId,
+        CancellationToken cancellationToken = default);
+
+    Task<BookingResponse> AcceptAsync(
         Guid clientUserId,
         Guid offerId,
         CancellationToken cancellationToken = default);
