@@ -320,12 +320,12 @@ A change is done only when:
 - [x] Subscription plans, nurse subscriptions, Free-plan bootstrap on approval, and admin manual grants.
 - [x] Offer quota engine with daily/per-subscription periods, Cairo reset, snapshots, and expiry job.
 - [x] Care offers: submit with quota consumption, duplicate guard, edit/withdraw, nurse offer list, client comparison/sorting/rejection, and closing on request cancel/expiry.
-- [x] Service-level tests, authorization metadata tests, and response-shape tests (141 tests passing).
+- [x] Bookings: transactional offer acceptance, booking lifecycle (start, dual completion confirmation, cancel), overlap guard, auto-confirm job, patient document access for booked nurse, and suspension flagging for admin review.
+- [x] Service-level tests, authorization metadata tests, and response-shape tests (159 tests passing).
 
 ### Not started
 
 - [ ] Patient addresses.
-- [ ] Booking management.
 - [ ] Real-time chat/notifications.
 - [ ] Payments and settlements.
 - [ ] Reviews and ratings.
