@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using NursingMarketplace.Api.Swagger;
 using NursingMarketplace.Api.Validation;
 using NursingMarketplace.Business.Common;
+using NursingMarketplace.Business.Dtos.Booking;
 using NursingMarketplace.Business.Dtos.Common;
 using NursingMarketplace.Business.Dtos.Offer;
 using NursingMarketplace.Business.Enums;
@@ -249,5 +250,50 @@ public sealed class OffersController(
             cancellationToken);
 
         return Ok(result);
+    }
+
+    /// <summary>
+    /// Accepts an active offer on one of the signed-in client's open care requests and creates the booking atomically.
+    /// </summary>
+    /// <param name="id">Offer identifier.</param>
+    /// <param name="cancellationToken">Request cancellation token.</param>
+    /// <response code="201">Offer accepted and booking created.</response>
+    /// <response code="401"><c>UNAUTHORIZED</c>: access token is missing or invalid.</response>
+    /// <response code="403"><c>FORBIDDEN</c>, <c>NURSE_NOT_APPROVED</c>, <c>GENDER_MISMATCH</c>, <c>AREA_NOT_COVERED</c>, or <c>NOT_QUALIFIED</c>: the user is not a client or the nurse is no longer eligible.</response>
+    /// <response code="404"><c>OFFER_NOT_FOUND</c>: the offer was not found.</response>
+    /// <response code="409"><c>OFFER_NOT_ACTIVE</c>, <c>REQUEST_CLOSED</c>, <c>NOT_AVAILABLE</c>, or <c>BOOKING_OVERLAP</c>: the offer cannot be accepted.</response>
+    [HttpPost("offers/{id:guid}/accept")]
+    [Authorize(Roles = AppRoles.Client)]
+    [ProblemResponseExample(401, "UNAUTHORIZED", "Unauthorized")]
+    [ProblemResponseExample(403, "FORBIDDEN", "Forbidden")]
+    [ProblemResponseExample(403, "NURSE_NOT_APPROVED", "Only approved nurses can perform this action.")]
+    [ProblemResponseExample(403, "GENDER_MISMATCH", "This request does not match the nurse's gender rule.")]
+    [ProblemResponseExample(403, "AREA_NOT_COVERED", "The nurse does not cover the request area.")]
+    [ProblemResponseExample(403, "NOT_QUALIFIED", "The nurse is not qualified for this request.")]
+    [ProblemResponseExample(404, "OFFER_NOT_FOUND", "The offer was not found.")]
+    [ProblemResponseExample(409, "OFFER_NOT_ACTIVE", "Only active offers can be changed.")]
+    [ProblemResponseExample(409, "REQUEST_CLOSED", "The care request is no longer open.")]
+    [ProblemResponseExample(409, "NOT_AVAILABLE", "The nurse is not available for the requested time.")]
+    [ProblemResponseExample(409, "BOOKING_OVERLAP", "The nurse already has an overlapping booking.")]
+    [ProducesResponseType(typeof(BookingResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Accept(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        if (currentUser.UserId is not { } userId)
+        {
+            return ProblemResults.Unauthorized();
+        }
+
+        var result = await offerService.AcceptAsync(
+            userId,
+            id,
+            cancellationToken);
+
+        return StatusCode(StatusCodes.Status201Created, result);
     }
 }

@@ -84,9 +84,11 @@ public static class InfrastructureExtensions
         services.AddScoped<ISubscriptionService, SubscriptionService>();
         services.AddScoped<IQuotaService, QuotaService>();
         services.AddScoped<IOfferService, OfferService>();
+        services.AddScoped<IBookingService, BookingService>();
 
         services.AddHostedService<ExpireRequestsJob>();
         services.AddHostedService<ExpireSubscriptionsJob>();
+        services.AddHostedService<AutoConfirmCompletionJob>();
 
         services.AddSingleton<IFieldEncryptor, DataProtectionFieldEncryptor>();
 
