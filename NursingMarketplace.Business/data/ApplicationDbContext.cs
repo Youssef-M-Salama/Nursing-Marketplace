@@ -60,6 +60,8 @@ public class ApplicationDbContext(
 
     public DbSet<Offer> Offers => Set<Offer>();
 
+    public DbSet<Booking> Bookings => Set<Booking>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -89,6 +91,7 @@ public class ApplicationDbContext(
         ConfigureNurseSubscription(builder);
         ConfigureOfferUsage(builder);
         ConfigureOffer(builder);
+        ConfigureBooking(builder);
     }
 
     public override int SaveChanges()
@@ -1031,6 +1034,108 @@ public class ApplicationDbContext(
                 .WithMany(p => p.Offers)
                 .HasForeignKey(o => o.NurseProfileId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
+    private void ConfigureBooking(ModelBuilder builder)
+    {
+        builder.Entity<Booking>(entity =>
+        {
+            entity.ToTable(
+                "Bookings",
+                table => table.HasCheckConstraint(
+                    "CK_Bookings_Dates",
+                    "\"EndAt\" > \"StartAt\""));
+
+            entity.HasKey(b => b.Id);
+
+            entity.Property(b => b.ServiceType)
+                .HasConversion<string>()
+                .HasMaxLength(20)
+                .IsRequired();
+
+            entity.Property(b => b.Price)
+                .HasPrecision(12, 2);
+
+            entity.Property(b => b.PricingUnit)
+                .HasConversion<string>()
+                .HasMaxLength(20)
+                .IsRequired();
+
+            entity.Property(b => b.AddressLine)
+                .HasMaxLength(500)
+                .IsRequired();
+
+            entity.Property(b => b.Status)
+                .HasConversion<string>()
+                .HasMaxLength(20)
+                .HasDefaultValue(BookingStatus.Confirmed)
+                .IsRequired();
+
+            entity.Property(b => b.CancelReason)
+                .HasMaxLength(1000);
+
+            entity.Property(b => b.IsFlaggedForReview)
+                .HasDefaultValue(false);
+
+            entity.Property(b => b.CreatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            if (Database.ProviderName == "Npgsql.EntityFrameworkCore.PostgreSQL")
+            {
+                entity.Property(b => b.RowVersion)
+                    .IsRowVersion();
+            }
+
+            entity.HasIndex(b => b.CareRequestId)
+                .IsUnique();
+
+            entity.HasIndex(b => b.OfferId)
+                .IsUnique();
+
+            entity.HasIndex(b => new
+            {
+                b.NurseProfileId,
+                b.StartAt,
+                b.EndAt
+            });
+
+            entity.HasIndex(b => new { b.ClientUserId, b.Status });
+
+            entity.HasOne(b => b.CareRequest)
+                .WithOne()
+                .HasForeignKey<Booking>(b => b.CareRequestId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(b => b.Offer)
+                .WithOne()
+                .HasForeignKey<Booking>(b => b.OfferId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(b => b.ClientUser)
+                .WithMany()
+                .HasForeignKey(b => b.ClientUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(b => b.NurseProfile)
+                .WithMany()
+                .HasForeignKey(b => b.NurseProfileId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(b => b.PatientProfile)
+                .WithMany()
+                .HasForeignKey(b => b.PatientProfileId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(b => b.City)
+                .WithMany()
+                .HasForeignKey(b => b.CityId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(b => b.CancelledByUser)
+                .WithMany()
+                .HasForeignKey(b => b.CancelledByUserId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
     }
 }

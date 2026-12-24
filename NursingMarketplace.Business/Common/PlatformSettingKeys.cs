@@ -8,4 +8,8 @@ public static class PlatformSettingKeys
     public const string QuotaTimeZone = "Quota.TimeZone";
 
     public const string QuotaRefundOnWithdraw = "Quota.RefundOnWithdraw";
+
+    public const string BookingAutoConfirmHours = "Booking.AutoConfirmHours";
+
+    public const string BookingFreeCancelHours = "Booking.FreeCancelHours";
 }
