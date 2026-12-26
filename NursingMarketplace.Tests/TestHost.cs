@@ -27,6 +27,9 @@ internal sealed class TestHost : IAsyncDisposable
         FakeClock clock,
         CapturingSmsSender sms,
         FakeCurrentUser currentUser,
+        FakeChatPublisher chatPublisher,
+        FakeNotificationPublisher notificationPublisher,
+        FakeUserPresenceTracker presence,
         string fileRootPath)
     {
         _connection = connection;
@@ -34,6 +37,9 @@ internal sealed class TestHost : IAsyncDisposable
         Clock = clock;
         Sms = sms;
         CurrentUser = currentUser;
+        ChatPublisher = chatPublisher;
+        NotificationPublisher = notificationPublisher;
+        Presence = presence;
         _fileRootPath = fileRootPath;
     }
 
@@ -45,6 +51,12 @@ internal sealed class TestHost : IAsyncDisposable
 
     public FakeCurrentUser CurrentUser { get; }
 
+    public FakeChatPublisher ChatPublisher { get; }
+
+    public FakeNotificationPublisher NotificationPublisher { get; }
+
+    public FakeUserPresenceTracker Presence { get; }
+
     public static async Task<TestHost> CreateAsync()
     {
         var connection = new SqliteConnection("Data Source=:memory:");
@@ -53,6 +65,9 @@ internal sealed class TestHost : IAsyncDisposable
         var clock = new FakeClock();
         var sms = new CapturingSmsSender();
         var currentUser = new FakeCurrentUser();
+        var chatPublisher = new FakeChatPublisher();
+        var notificationPublisher = new FakeNotificationPublisher();
+        var presence = new FakeUserPresenceTracker();
         var jwtKey = new string('k', 64);
         var fileRootPath = Path.Combine(
             Path.GetTempPath(),
@@ -77,7 +92,9 @@ internal sealed class TestHost : IAsyncDisposable
         services.AddSingleton<IConfiguration>(configuration);
         services.AddSingleton<IClock>(clock);
         services.AddSingleton<ISmsSender>(sms);
-        services.AddSingleton<INotificationService, NoOpNotificationService>();
+        services.AddSingleton<IChatPublisher>(chatPublisher);
+        services.AddSingleton<INotificationPublisher>(notificationPublisher);
+        services.AddSingleton<IUserPresenceTracker>(presence);
         services.AddSingleton<FakeCurrentUser>(currentUser);
         services.AddSingleton<ICurrentUser>(
             provider => provider.GetRequiredService<FakeCurrentUser>());
@@ -146,6 +163,9 @@ internal sealed class TestHost : IAsyncDisposable
         services.AddScoped<IQuotaService, QuotaService>();
         services.AddScoped<IOfferService, OfferService>();
         services.AddScoped<IBookingService, BookingService>();
+        services.AddScoped<INotificationService, NotificationService>();
+        services.AddScoped<IChatService, ChatService>();
+        services.AddScoped<INewRequestNotifierService, NewRequestNotifierService>();
         services.AddSingleton<IFieldEncryptor, DataProtectionFieldEncryptor>();
 
         services.AddApiAuthorization();
@@ -182,6 +202,9 @@ internal sealed class TestHost : IAsyncDisposable
             clock,
             sms,
             currentUser,
+            chatPublisher,
+            notificationPublisher,
+            presence,
             fileRootPath);
     }
 

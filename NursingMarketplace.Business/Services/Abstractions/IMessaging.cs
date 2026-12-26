@@ -1,3 +1,6 @@
+using NursingMarketplace.Business.Dtos.Common;
+using NursingMarketplace.Business.Dtos.Notification;
+
 namespace NursingMarketplace.Business.Services.Abstractions;
 
 public interface ISmsSender
@@ -22,5 +25,24 @@ public interface INotificationService
         Guid clientUserId,
         Guid offerId,
         Guid careRequestId,
+        CancellationToken cancellationToken = default);
+
+    Task<PagedResponse<NotificationResponse>> GetMineAsync(
+        Guid userId,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default);
+
+    Task<UnreadCountResponse> GetUnreadCountAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default);
+
+    Task<MessageResponse> MarkReadAsync(
+        Guid userId,
+        Guid notificationId,
+        CancellationToken cancellationToken = default);
+
+    Task<MessageResponse> MarkAllReadAsync(
+        Guid userId,
         CancellationToken cancellationToken = default);
 }

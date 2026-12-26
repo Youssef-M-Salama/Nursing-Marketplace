@@ -172,7 +172,17 @@ public sealed class FileService(
                             && b.NurseProfile.UserId == requesterUserId),
                     cancellationToken);
 
-            if (!canAccessAsBookedNurse)
+            var canAccessAsChatParty = record.Purpose
+                    == FilePurpose.ChatAttachment
+                && await db.ChatMessages.AnyAsync(
+                    m => m.FileId == record.Id
+                        && db.Bookings.Any(b =>
+                            b.Id == m.BookingId
+                            && (b.ClientUserId == requesterUserId
+                                || b.NurseProfile.UserId == requesterUserId)),
+                    cancellationToken);
+
+            if (!canAccessAsBookedNurse && !canAccessAsChatParty)
             {
                 throw BusinessException.Forbidden(
                     "FILE_FORBIDDEN",

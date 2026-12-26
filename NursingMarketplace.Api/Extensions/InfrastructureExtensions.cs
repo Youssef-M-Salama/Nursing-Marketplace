@@ -69,7 +69,9 @@ public static class InfrastructureExtensions
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<IAuditService, AuditService>();
         services.AddScoped<ISmsSender, ConsoleSmsSender>();
-        services.AddScoped<INotificationService, NoOpNotificationService>();
+        services.AddScoped<INotificationService, NotificationService>();
+        services.AddScoped<IChatService, ChatService>();
+        services.AddScoped<INewRequestNotifierService, NewRequestNotifierService>();
 
         services.AddSingleton<IFileStorage, LocalFileStorage>();
         services.AddScoped<IFileService, FileService>();
@@ -89,6 +91,7 @@ public static class InfrastructureExtensions
         services.AddHostedService<ExpireRequestsJob>();
         services.AddHostedService<ExpireSubscriptionsJob>();
         services.AddHostedService<AutoConfirmCompletionJob>();
+        services.AddHostedService<NewRequestNotifierJob>();
 
         services.AddSingleton<IFieldEncryptor, DataProtectionFieldEncryptor>();
 
