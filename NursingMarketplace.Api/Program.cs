@@ -3,6 +3,7 @@ using NursingMarketplace.Api.Authorization;
 using NursingMarketplace.Api.Configuration;
 using NursingMarketplace.Api.Data;
 using NursingMarketplace.Api.Extensions;
+using NursingMarketplace.Api.Hubs;
 using NursingMarketplace.Api.Middleware;
 using NursingMarketplace.Api.RateLimiting;
 using NursingMarketplace.Api.Swagger;
@@ -18,6 +19,7 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddJwtAuthentication(builder.Configuration);
 builder.Services.AddApiAuthorization();
 builder.Services.AddApiControllers();
+builder.Services.AddRealtime();
 builder.Services.AddAuthRateLimiting();
 builder.Services.AddSwaggerDocumentation();
 
@@ -37,6 +39,8 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHub<ChatHub>(RealtimeExtensions.ChatHubPath);
+app.MapHub<NotificationHub>(RealtimeExtensions.NotificationHubPath);
 app.MapHealthChecks("/health");
 
 try
