@@ -27,7 +27,8 @@ public static class PlatformSettingsSeeder
             [PlatformSettingKeys.QuotaTimeZone] = "Africa/Cairo",
             [PlatformSettingKeys.QuotaRefundOnWithdraw] = "false",
             [PlatformSettingKeys.BookingAutoConfirmHours] = "24",
-            [PlatformSettingKeys.BookingFreeCancelHours] = "24"
+            [PlatformSettingKeys.BookingFreeCancelHours] = "24",
+            [PlatformSettingKeys.ChatReadOnlyAfterDays] = "7"
         };
 
         foreach (var (key, value) in defaults)

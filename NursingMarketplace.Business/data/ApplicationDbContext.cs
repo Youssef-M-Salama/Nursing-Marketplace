@@ -62,6 +62,10 @@ public class ApplicationDbContext(
 
     public DbSet<Booking> Bookings => Set<Booking>();
 
+    public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
+
+    public DbSet<Notification> Notifications => Set<Notification>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -92,6 +96,8 @@ public class ApplicationDbContext(
         ConfigureOfferUsage(builder);
         ConfigureOffer(builder);
         ConfigureBooking(builder);
+        ConfigureChatMessage(builder);
+        ConfigureNotification(builder);
     }
 
     public override int SaveChanges()
@@ -1136,6 +1142,80 @@ public class ApplicationDbContext(
                 .WithMany()
                 .HasForeignKey(b => b.CancelledByUserId)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+    }
+
+    private static void ConfigureChatMessage(ModelBuilder builder)
+    {
+        builder.Entity<ChatMessage>(entity =>
+        {
+            entity.ToTable("ChatMessages");
+
+            entity.HasKey(m => m.Id);
+
+            entity.Property(m => m.Body)
+                .HasMaxLength(2000);
+
+            entity.HasIndex(m => new { m.BookingId, m.SentAt });
+
+            entity.HasIndex(m => m.SenderUserId);
+
+            entity.HasIndex(m => m.FileId);
+
+            entity.HasOne(m => m.Booking)
+                .WithMany()
+                .HasForeignKey(m => m.BookingId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(m => m.SenderUser)
+                .WithMany()
+                .HasForeignKey(m => m.SenderUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(m => m.File)
+                .WithMany()
+                .HasForeignKey(m => m.FileId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+    }
+
+    private static void ConfigureNotification(ModelBuilder builder)
+    {
+        builder.Entity<Notification>(entity =>
+        {
+            entity.ToTable("Notifications");
+
+            entity.HasKey(n => n.Id);
+
+            entity.Property(n => n.Type)
+                .HasMaxLength(50)
+                .IsRequired();
+
+            entity.Property(n => n.TitleAr)
+                .HasMaxLength(200)
+                .IsRequired();
+
+            entity.Property(n => n.TitleEn)
+                .HasMaxLength(200)
+                .IsRequired();
+
+            entity.Property(n => n.BodyAr)
+                .HasMaxLength(1000)
+                .IsRequired();
+
+            entity.Property(n => n.BodyEn)
+                .HasMaxLength(1000)
+                .IsRequired();
+
+            entity.Property(n => n.DataJson)
+                .HasColumnType("text");
+
+            entity.HasIndex(n => new { n.UserId, n.IsRead, n.CreatedAt });
+
+            entity.HasOne(n => n.User)
+                .WithMany()
+                .HasForeignKey(n => n.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

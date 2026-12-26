@@ -12,4 +12,6 @@ public static class PlatformSettingKeys
     public const string BookingAutoConfirmHours = "Booking.AutoConfirmHours";
 
     public const string BookingFreeCancelHours = "Booking.FreeCancelHours";
+
+    public const string ChatReadOnlyAfterDays = "Chat.ReadOnlyAfterDays";
 }
