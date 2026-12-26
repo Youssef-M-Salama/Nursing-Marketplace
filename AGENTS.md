@@ -321,12 +321,13 @@ A change is done only when:
 - [x] Offer quota engine with daily/per-subscription periods, Cairo reset, snapshots, and expiry job.
 - [x] Care offers: submit with quota consumption, duplicate guard, edit/withdraw, nurse offer list, client comparison/sorting/rejection, and closing on request cancel/expiry.
 - [x] Bookings: transactional offer acceptance, booking lifecycle (start, dual completion confirmation, cancel), overlap guard, auto-confirm job, patient document access for booked nurse, and suspension flagging for admin review.
-- [x] Service-level tests, authorization metadata tests, and response-shape tests (159 tests passing).
+- [x] Chat: party-only booking messages, newest-first cursor paging, read receipts, chat attachments, read-only after `Chat.ReadOnlyAfterDays`, and REST plus SignalR chat hub.
+- [x] Notifications: persisted Arabic/English notifications, list/unread-count/read endpoints, SignalR notification hub, and batch new-request notifier job.
+- [x] Service-level tests, authorization metadata tests, and response-shape tests (181 tests passing).
 
 ### Not started
 
 - [ ] Patient addresses.
-- [ ] Real-time chat/notifications.
 - [ ] Payments and settlements.
 - [ ] Reviews and ratings.
 - [ ] Endpoint-level integration tests.
