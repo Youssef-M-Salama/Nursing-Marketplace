@@ -18,6 +18,8 @@ namespace NursingMarketplace.Tests;
 
 internal sealed class TestHost : IAsyncDisposable
 {
+    public const string PaymentWebhookSecret = "test-payment-webhook-secret";
+
     private readonly SqliteConnection _connection;
     private readonly string _fileRootPath;
 
@@ -145,7 +147,7 @@ internal sealed class TestHost : IAsyncDisposable
         {
             options.Provider = "Fake";
             options.Currency = "EGP";
-            options.FakeWebhookSecret = "test-payment-webhook-secret";
+            options.FakeWebhookSecret = PaymentWebhookSecret;
         });
 
         services.AddScoped<IAuditService, AuditService>();
