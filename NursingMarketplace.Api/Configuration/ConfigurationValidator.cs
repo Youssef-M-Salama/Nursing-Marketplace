@@ -61,6 +61,34 @@ public static class ConfigurationValidator
             }
         }
 
+        var paymentProvider = configuration["Payment:Provider"];
+
+        if (string.Equals(
+            paymentProvider,
+            "Paymob",
+            StringComparison.OrdinalIgnoreCase))
+        {
+            if (string.IsNullOrWhiteSpace(configuration["Payment:Paymob:ApiKey"]))
+            {
+                errors.Add("Payment:Paymob:ApiKey is missing.");
+            }
+
+            if (configuration.GetValue("Payment:Paymob:IntegrationId", 0) <= 0)
+            {
+                errors.Add("Payment:Paymob:IntegrationId must be positive.");
+            }
+
+            if (configuration.GetValue("Payment:Paymob:IframeId", 0) <= 0)
+            {
+                errors.Add("Payment:Paymob:IframeId must be positive.");
+            }
+
+            if (string.IsNullOrWhiteSpace(configuration["Payment:Paymob:HmacSecret"]))
+            {
+                errors.Add("Payment:Paymob:HmacSecret is missing.");
+            }
+        }
+
         if (errors.Count > 0)
         {
             throw new InvalidOperationException(

@@ -4,6 +4,7 @@ using NursingMarketplace.Api.Swagger;
 using NursingMarketplace.Api.Validation;
 using NursingMarketplace.Business.Common;
 using NursingMarketplace.Business.Dtos.Common;
+using NursingMarketplace.Business.Dtos.Payment;
 using NursingMarketplace.Business.Dtos.Subscription;
 using NursingMarketplace.Business.Services.Abstractions;
 
@@ -17,6 +18,7 @@ namespace NursingMarketplace.Api.Controllers;
 [Route("api/v1")]
 public sealed class SubscriptionsController(
     ISubscriptionService subscriptionService,
+    IPaymentService paymentService,
     IQuotaService quotaService,
     ICurrentNurseAccessor nurseAccessor,
     ICurrentUser currentUser) : ControllerBase
@@ -99,27 +101,33 @@ public sealed class SubscriptionsController(
     }
 
     /// <summary>
-    /// Subscribes the signed-in nurse to a plan. Paid plans start as PendingPayment until payment is completed.
+    /// Subscribes the signed-in nurse to a paid plan and returns a pending subscription with provider checkout details.
+    /// Successful payment activates the subscription.
     /// </summary>
     /// <param name="request">Plan to subscribe to.</param>
     /// <param name="cancellationToken">Request cancellation token.</param>
-    /// <response code="201">Subscription created.</response>
+    /// <response code="201">Pending subscription and checkout returned.</response>
     /// <response code="401"><c>UNAUTHORIZED</c>: access token is missing or invalid.</response>
-    /// <response code="403"><c>FORBIDDEN</c>: authenticated user is not an approved nurse.</response>
+    /// <response code="403"><c>FORBIDDEN</c>: the authenticated user is not an approved nurse.</response>
     /// <response code="404"><c>PLAN_NOT_FOUND</c>: subscription plan was not found.</response>
     /// <response code="409"><c>PLAN_INACTIVE</c>: the plan is not available.</response>
     /// <response code="409"><c>PLAN_IS_FREE</c>: the Free plan is applied automatically.</response>
+    /// <response code="409"><c>PAYMENT_PROVIDER_NOT_CONFIGURED</c>: the configured payment provider is not available.</response>
+    /// <response code="503"><c>PAYMENT_PROVIDER_ERROR</c>: the payment provider request failed.</response>
     [HttpPost("nurse/subscription")]
     [ProblemResponseExample(401, "UNAUTHORIZED", "Unauthorized")]
     [ProblemResponseExample(403, "FORBIDDEN", "Forbidden")]
     [ProblemResponseExample(404, "PLAN_NOT_FOUND", "The subscription plan was not found.")]
     [ProblemResponseExample(409, "PLAN_INACTIVE", "The subscription plan is not available.")]
     [ProblemResponseExample(409, "PLAN_IS_FREE", "The Free plan is applied automatically and cannot be purchased.")]
-    [ProducesResponseType(typeof(NurseSubscriptionResponse), StatusCodes.Status201Created)]
+    [ProblemResponseExample(409, "PAYMENT_PROVIDER_NOT_CONFIGURED", "The configured payment provider is not available.")]
+    [ProblemResponseExample(503, "PAYMENT_PROVIDER_ERROR", "The payment provider request failed.")]
+    [ProducesResponseType(typeof(SubscriptionCheckoutResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemResponse), StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Subscribe(
         SubscribeRequest request,
         CancellationToken cancellationToken)
@@ -129,7 +137,7 @@ public sealed class SubscriptionsController(
             return ProblemResults.Unauthorized();
         }
 
-        var result = await subscriptionService.SubscribeAsync(
+        var result = await paymentService.CreateSubscriptionCheckoutAsync(
             userId,
             request.PlanId,
             cancellationToken);
