@@ -28,7 +28,8 @@ public static class PlatformSettingsSeeder
             [PlatformSettingKeys.QuotaRefundOnWithdraw] = "false",
             [PlatformSettingKeys.BookingAutoConfirmHours] = "24",
             [PlatformSettingKeys.BookingFreeCancelHours] = "24",
-            [PlatformSettingKeys.ChatReadOnlyAfterDays] = "7"
+            [PlatformSettingKeys.ChatReadOnlyAfterDays] = "7",
+            [PlatformSettingKeys.CommissionPercent] = "0"
         };
 
         foreach (var (key, value) in defaults)

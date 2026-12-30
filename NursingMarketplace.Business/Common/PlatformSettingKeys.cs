@@ -14,4 +14,6 @@ public static class PlatformSettingKeys
     public const string BookingFreeCancelHours = "Booking.FreeCancelHours";
 
     public const string ChatReadOnlyAfterDays = "Chat.ReadOnlyAfterDays";
+
+    public const string CommissionPercent = "Commission.Percent";
 }

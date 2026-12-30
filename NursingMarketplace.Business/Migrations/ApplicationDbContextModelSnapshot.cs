@@ -1263,6 +1263,122 @@ namespace NursingMarketplace.Business.Migrations
                     b.ToTable("PatientProfiles", (string)null);
                 });
 
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.Payment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<Guid?>("BookingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)")
+                        .HasDefaultValue("EGP");
+
+                    b.Property<Guid?>("NurseSubscriptionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("PaidAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("PayerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("ProviderReference")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Pending");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId");
+
+                    b.HasIndex("NurseSubscriptionId");
+
+                    b.HasIndex("PayerUserId", "CreatedAt");
+
+                    b.HasIndex("Provider", "ProviderReference")
+                        .IsUnique();
+
+                    b.ToTable("Payments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Payments_Target", "(\"BookingId\" IS NOT NULL AND \"NurseSubscriptionId\" IS NULL AND \"Purpose\" = 'Booking') OR (\"BookingId\" IS NULL AND \"NurseSubscriptionId\" IS NOT NULL AND \"Purpose\" = 'Subscription')");
+                        });
+                });
+
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.PaymentEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("PaymentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ProcessedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("ProviderEventId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PaymentId");
+
+                    b.HasIndex("Provider", "ProviderEventId")
+                        .IsUnique();
+
+                    b.ToTable("PaymentEvents", (string)null);
+                });
+
             modelBuilder.Entity("NursingMarketplace.Business.Entities.PlatformSetting", b =>
                 {
                     b.Property<string>("Key")
@@ -1320,6 +1436,52 @@ namespace NursingMarketplace.Business.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("RefreshTokens", (string)null);
+                });
+
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.Refund", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PaymentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ProviderReference")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Pending");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("PaymentId");
+
+                    b.ToTable("Refunds", (string)null);
                 });
 
             modelBuilder.Entity("NursingMarketplace.Business.Entities.RequestDocument", b =>
@@ -1394,6 +1556,65 @@ namespace NursingMarketplace.Business.Migrations
                     b.HasIndex("SpecialtyId");
 
                     b.ToTable("ServiceSpecialties", (string)null);
+                });
+
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.Settlement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("CommissionAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<decimal>("CommissionPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<decimal>("GrossAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<decimal>("NetAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<Guid>("NurseProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("PaidAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PayoutReference")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Pending");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId")
+                        .IsUnique();
+
+                    b.HasIndex("NurseProfileId");
+
+                    b.HasIndex("Status");
+
+                    b.ToTable("Settlements", (string)null);
                 });
 
             modelBuilder.Entity("NursingMarketplace.Business.Entities.Specialty", b =>
@@ -1952,6 +2173,41 @@ namespace NursingMarketplace.Business.Migrations
                     b.Navigation("ClientUser");
                 });
 
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.Payment", b =>
+                {
+                    b.HasOne("NursingMarketplace.Business.Entities.Booking", "Booking")
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("NursingMarketplace.Business.Entities.NurseSubscription", "NurseSubscription")
+                        .WithMany()
+                        .HasForeignKey("NurseSubscriptionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("NursingMarketplace.Business.Entities.ApplicationUser", "PayerUser")
+                        .WithMany()
+                        .HasForeignKey("PayerUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Booking");
+
+                    b.Navigation("NurseSubscription");
+
+                    b.Navigation("PayerUser");
+                });
+
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.PaymentEvent", b =>
+                {
+                    b.HasOne("NursingMarketplace.Business.Entities.Payment", "Payment")
+                        .WithMany("Events")
+                        .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Payment");
+                });
+
             modelBuilder.Entity("NursingMarketplace.Business.Entities.RefreshToken", b =>
                 {
                     b.HasOne("NursingMarketplace.Business.Entities.RefreshToken", null)
@@ -1966,6 +2222,24 @@ namespace NursingMarketplace.Business.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.Refund", b =>
+                {
+                    b.HasOne("NursingMarketplace.Business.Entities.ApplicationUser", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("NursingMarketplace.Business.Entities.Payment", "Payment")
+                        .WithMany("Refunds")
+                        .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedByUser");
+
+                    b.Navigation("Payment");
                 });
 
             modelBuilder.Entity("NursingMarketplace.Business.Entities.RequestDocument", b =>
@@ -2004,6 +2278,25 @@ namespace NursingMarketplace.Business.Migrations
                     b.Navigation("Service");
 
                     b.Navigation("Specialty");
+                });
+
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.Settlement", b =>
+                {
+                    b.HasOne("NursingMarketplace.Business.Entities.Booking", "Booking")
+                        .WithOne()
+                        .HasForeignKey("NursingMarketplace.Business.Entities.Settlement", "BookingId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NursingMarketplace.Business.Entities.NurseProfile", "NurseProfile")
+                        .WithMany()
+                        .HasForeignKey("NurseProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Booking");
+
+                    b.Navigation("NurseProfile");
                 });
 
             modelBuilder.Entity("NursingMarketplace.Business.Entities.ApplicationUser", b =>
@@ -2059,6 +2352,13 @@ namespace NursingMarketplace.Business.Migrations
             modelBuilder.Entity("NursingMarketplace.Business.Entities.PatientProfile", b =>
                 {
                     b.Navigation("Documents");
+                });
+
+            modelBuilder.Entity("NursingMarketplace.Business.Entities.Payment", b =>
+                {
+                    b.Navigation("Events");
+
+                    b.Navigation("Refunds");
                 });
 
             modelBuilder.Entity("NursingMarketplace.Business.Entities.Service", b =>

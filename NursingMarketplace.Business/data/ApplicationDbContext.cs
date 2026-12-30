@@ -66,6 +66,14 @@ public class ApplicationDbContext(
 
     public DbSet<Notification> Notifications => Set<Notification>();
 
+    public DbSet<Payment> Payments => Set<Payment>();
+
+    public DbSet<PaymentEvent> PaymentEvents => Set<PaymentEvent>();
+
+    public DbSet<Refund> Refunds => Set<Refund>();
+
+    public DbSet<Settlement> Settlements => Set<Settlement>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -98,6 +106,10 @@ public class ApplicationDbContext(
         ConfigureBooking(builder);
         ConfigureChatMessage(builder);
         ConfigureNotification(builder);
+        ConfigurePayment(builder);
+        ConfigurePaymentEvent(builder);
+        ConfigureRefund(builder);
+        ConfigureSettlement(builder);
     }
 
     public override int SaveChanges()
@@ -1216,6 +1228,200 @@ public class ApplicationDbContext(
                 .WithMany()
                 .HasForeignKey(n => n.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
+    private static void ConfigurePayment(ModelBuilder builder)
+    {
+        builder.Entity<Payment>(entity =>
+        {
+            entity.ToTable(
+                "Payments",
+                table => table.HasCheckConstraint(
+                    "CK_Payments_Target",
+                    "(\"BookingId\" IS NOT NULL AND \"NurseSubscriptionId\" IS NULL AND \"Purpose\" = 'Booking') OR (\"BookingId\" IS NULL AND \"NurseSubscriptionId\" IS NOT NULL AND \"Purpose\" = 'Subscription')"));
+
+            entity.HasKey(p => p.Id);
+
+            entity.Property(p => p.Purpose)
+                .HasConversion<string>()
+                .HasMaxLength(20)
+                .IsRequired();
+
+            entity.Property(p => p.Amount)
+                .HasPrecision(12, 2);
+
+            entity.Property(p => p.Currency)
+                .HasMaxLength(3)
+                .HasDefaultValue("EGP")
+                .IsRequired();
+
+            entity.Property(p => p.Provider)
+                .HasMaxLength(50)
+                .IsRequired();
+
+            entity.Property(p => p.ProviderReference)
+                .HasMaxLength(200);
+
+            entity.Property(p => p.Status)
+                .HasConversion<string>()
+                .HasMaxLength(20)
+                .HasDefaultValue(PaymentStatus.Pending)
+                .IsRequired();
+
+            entity.Property(p => p.CreatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasIndex(p => new { p.Provider, p.ProviderReference })
+                .IsUnique();
+
+            entity.HasIndex(p => new { p.PayerUserId, p.CreatedAt });
+
+            entity.HasIndex(p => p.BookingId);
+
+            entity.HasIndex(p => p.NurseSubscriptionId);
+
+            entity.HasOne(p => p.Booking)
+                .WithMany()
+                .HasForeignKey(p => p.BookingId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(p => p.NurseSubscription)
+                .WithMany()
+                .HasForeignKey(p => p.NurseSubscriptionId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(p => p.PayerUser)
+                .WithMany()
+                .HasForeignKey(p => p.PayerUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+
+    private static void ConfigurePaymentEvent(ModelBuilder builder)
+    {
+        builder.Entity<PaymentEvent>(entity =>
+        {
+            entity.ToTable("PaymentEvents");
+
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.Provider)
+                .HasMaxLength(50)
+                .IsRequired();
+
+            entity.Property(e => e.ProviderEventId)
+                .HasMaxLength(200)
+                .IsRequired();
+
+            entity.Property(e => e.Payload)
+                .HasColumnType("text")
+                .IsRequired();
+
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasIndex(e => new { e.Provider, e.ProviderEventId })
+                .IsUnique();
+
+            entity.HasIndex(e => e.PaymentId);
+
+            entity.HasOne(e => e.Payment)
+                .WithMany(p => p.Events)
+                .HasForeignKey(e => e.PaymentId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+    }
+
+    private static void ConfigureRefund(ModelBuilder builder)
+    {
+        builder.Entity<Refund>(entity =>
+        {
+            entity.ToTable("Refunds");
+
+            entity.HasKey(r => r.Id);
+
+            entity.Property(r => r.Amount)
+                .HasPrecision(12, 2);
+
+            entity.Property(r => r.Reason)
+                .HasMaxLength(500)
+                .IsRequired();
+
+            entity.Property(r => r.Status)
+                .HasConversion<string>()
+                .HasMaxLength(20)
+                .HasDefaultValue(RefundStatus.Pending)
+                .IsRequired();
+
+            entity.Property(r => r.ProviderReference)
+                .HasMaxLength(200);
+
+            entity.Property(r => r.CreatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasIndex(r => r.PaymentId);
+
+            entity.HasOne(r => r.Payment)
+                .WithMany(p => p.Refunds)
+                .HasForeignKey(r => r.PaymentId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(r => r.CreatedByUser)
+                .WithMany()
+                .HasForeignKey(r => r.CreatedByUserId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+    }
+
+    private static void ConfigureSettlement(ModelBuilder builder)
+    {
+        builder.Entity<Settlement>(entity =>
+        {
+            entity.ToTable("Settlements");
+
+            entity.HasKey(s => s.Id);
+
+            entity.Property(s => s.GrossAmount)
+                .HasPrecision(12, 2);
+
+            entity.Property(s => s.CommissionPercent)
+                .HasPrecision(5, 2);
+
+            entity.Property(s => s.CommissionAmount)
+                .HasPrecision(12, 2);
+
+            entity.Property(s => s.NetAmount)
+                .HasPrecision(12, 2);
+
+            entity.Property(s => s.Status)
+                .HasConversion<string>()
+                .HasMaxLength(20)
+                .HasDefaultValue(SettlementStatus.Pending)
+                .IsRequired();
+
+            entity.Property(s => s.PayoutReference)
+                .HasMaxLength(200);
+
+            entity.Property(s => s.CreatedAt)
+                .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+            entity.HasIndex(s => s.BookingId)
+                .IsUnique();
+
+            entity.HasIndex(s => s.NurseProfileId);
+
+            entity.HasIndex(s => s.Status);
+
+            entity.HasOne(s => s.Booking)
+                .WithOne()
+                .HasForeignKey<Settlement>(s => s.BookingId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(s => s.NurseProfile)
+                .WithMany()
+                .HasForeignKey(s => s.NurseProfileId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
     }
 }
