@@ -25,6 +25,8 @@ public static class InfrastructureExtensions
             configuration.GetSection(SmsOptions.SectionName));
         services.Configure<FileStorageOptions>(
             configuration.GetSection(FileStorageOptions.SectionName));
+        services.Configure<PaymentOptions>(
+            configuration.GetSection(PaymentOptions.SectionName));
 
         services.AddDbContext<ApplicationDbContext>(options =>
             options.UseNpgsql(
@@ -87,6 +89,15 @@ public static class InfrastructureExtensions
         services.AddScoped<IQuotaService, QuotaService>();
         services.AddScoped<IOfferService, OfferService>();
         services.AddScoped<IBookingService, BookingService>();
+        services.AddScoped<IPaymentProvider, FakePaymentProvider>();
+        services.AddHttpClient<PaymobPaymentProvider>();
+        services.AddScoped<IPaymentProvider>(sp =>
+            sp.GetRequiredService<PaymobPaymentProvider>());
+        services.AddScoped<IPaymentProviderRegistry, PaymentProviderRegistry>();
+        services.AddScoped<IPaymentService, PaymentService>();
+        services.AddScoped<IRefundService, RefundService>();
+        services.AddScoped<ISettlementService, SettlementService>();
+        services.AddScoped<IAdminSettingsService, AdminSettingsService>();
 
         services.AddHostedService<ExpireRequestsJob>();
         services.AddHostedService<ExpireSubscriptionsJob>();

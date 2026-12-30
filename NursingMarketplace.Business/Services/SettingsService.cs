@@ -44,4 +44,20 @@ public sealed class SettingsService(ApplicationDbContext db)
             ? parsed
             : defaultValue;
     }
+
+    public async Task<decimal> GetDecimalAsync(
+        string key,
+        decimal defaultValue,
+        CancellationToken cancellationToken = default)
+    {
+        var value = await GetValueAsync(key, cancellationToken);
+
+        return decimal.TryParse(
+            value,
+            NumberStyles.Number,
+            CultureInfo.InvariantCulture,
+            out var parsed)
+            ? parsed
+            : defaultValue;
+    }
 }

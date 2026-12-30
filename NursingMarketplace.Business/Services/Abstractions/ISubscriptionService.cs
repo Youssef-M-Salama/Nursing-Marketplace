@@ -53,6 +53,10 @@ public interface ISubscriptionService
 
     Task<int> ExpireDueAsync(CancellationToken cancellationToken = default);
 
+    Task ActivateAfterPaymentAsync(
+        Guid subscriptionId,
+        CancellationToken cancellationToken = default);
+
     Task<EffectiveSubscription> ResolveEffectiveAsync(
         Guid nurseProfileId,
         bool createFreeIfMissing,

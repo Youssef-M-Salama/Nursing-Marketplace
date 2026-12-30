@@ -15,4 +15,9 @@ public interface ISettingsService
         string key,
         bool defaultValue,
         CancellationToken cancellationToken = default);
+
+    Task<decimal> GetDecimalAsync(
+        string key,
+        decimal defaultValue,
+        CancellationToken cancellationToken = default);
 }

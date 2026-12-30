@@ -373,6 +373,31 @@ public sealed class SubscriptionService(
         return due.Count;
     }
 
+    public async Task ActivateAfterPaymentAsync(
+        Guid subscriptionId,
+        CancellationToken cancellationToken = default)
+    {
+        var subscription = await db.NurseSubscriptions
+            .Include(s => s.Plan)
+            .SingleOrDefaultAsync(s => s.Id == subscriptionId, cancellationToken);
+
+        if (subscription is null
+            || subscription.Status != SubscriptionStatus.PendingPayment)
+        {
+            return;
+        }
+
+        var now = clock.UtcNow;
+
+        subscription.Status = SubscriptionStatus.Active;
+        subscription.StartsAt = now;
+        subscription.EndsAt = ComputeEndsAt(
+            subscription.Plan.DurationDays,
+            now);
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
     public async Task<EffectiveSubscription> ResolveEffectiveAsync(
         Guid nurseProfileId,
         bool createFreeIfMissing,

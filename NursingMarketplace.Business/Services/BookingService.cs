@@ -14,9 +14,13 @@ public sealed class BookingService(
     ApplicationDbContext db,
     IClock clock,
     ISettingsService settings,
-    INotificationService notificationService) : IBookingService
+    INotificationService notificationService,
+    ISettlementService settlementService,
+    IRefundService refundService) : IBookingService
 {
     private const int DefaultAutoConfirmHours = 24;
+
+    private const int DefaultFreeCancelHours = 24;
 
     public async Task<PagedResponse<BookingSummaryResponse>> GetMineAsync(
         Guid userId,
@@ -185,7 +189,20 @@ public sealed class BookingService(
 
         booking.UpdatedAt = now;
 
-        await SaveAsync(cancellationToken);
+        await using (var transaction = await db.Database.BeginTransactionAsync(
+            cancellationToken))
+        {
+            await SaveAsync(cancellationToken);
+
+            if (completed)
+            {
+                await settlementService.EnsureForBookingAsync(
+                    booking.Id,
+                    cancellationToken);
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+        }
 
         if (completed)
         {
@@ -241,6 +258,20 @@ public sealed class BookingService(
         booking.UpdatedAt = now;
 
         await SaveAsync(cancellationToken);
+
+        var freeCancelHours = await settings.GetIntAsync(
+            PlatformSettingKeys.BookingFreeCancelHours,
+            DefaultFreeCancelHours,
+            cancellationToken);
+
+        if (freeCancelHours >= 0
+            && now <= booking.StartAt.AddHours(-freeCancelHours))
+        {
+            await refundService.RefundForCancellationAsync(
+                booking.Id,
+                "Booking cancelled within the free cancellation window.",
+                cancellationToken);
+        }
 
         if (isAdmin)
         {
@@ -361,14 +392,27 @@ public sealed class BookingService(
             return 0;
         }
 
-        foreach (var booking in due)
+        await using (var transaction = await db.Database.BeginTransactionAsync(
+            cancellationToken))
         {
-            booking.Status = BookingStatus.Completed;
-            booking.CompletedAt = now;
-            booking.UpdatedAt = now;
-        }
+            foreach (var booking in due)
+            {
+                booking.Status = BookingStatus.Completed;
+                booking.CompletedAt = now;
+                booking.UpdatedAt = now;
+            }
 
-        await db.SaveChangesAsync(cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
+
+            foreach (var booking in due)
+            {
+                await settlementService.EnsureForBookingAsync(
+                    booking.Id,
+                    cancellationToken);
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+        }
 
         foreach (var booking in due)
         {

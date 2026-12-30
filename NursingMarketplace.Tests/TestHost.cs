@@ -141,6 +141,13 @@ internal sealed class TestHost : IAsyncDisposable
             options.MaxFileSizeBytes = 10 * 1024 * 1024;
         });
 
+        services.Configure<PaymentOptions>(options =>
+        {
+            options.Provider = "Fake";
+            options.Currency = "EGP";
+            options.FakeWebhookSecret = "test-payment-webhook-secret";
+        });
+
         services.AddScoped<IAuditService, AuditService>();
         services.AddScoped<IOtpService, OtpService>();
         services.AddScoped<ITokenService, TokenService>();
@@ -163,6 +170,12 @@ internal sealed class TestHost : IAsyncDisposable
         services.AddScoped<IQuotaService, QuotaService>();
         services.AddScoped<IOfferService, OfferService>();
         services.AddScoped<IBookingService, BookingService>();
+        services.AddScoped<IPaymentProvider, FakePaymentProvider>();
+        services.AddScoped<IPaymentProviderRegistry, PaymentProviderRegistry>();
+        services.AddScoped<IPaymentService, PaymentService>();
+        services.AddScoped<IRefundService, RefundService>();
+        services.AddScoped<ISettlementService, SettlementService>();
+        services.AddScoped<IAdminSettingsService, AdminSettingsService>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IChatService, ChatService>();
         services.AddScoped<INewRequestNotifierService, NewRequestNotifierService>();
