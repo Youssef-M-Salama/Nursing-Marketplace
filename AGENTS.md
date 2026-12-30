@@ -323,12 +323,12 @@ A change is done only when:
 - [x] Bookings: transactional offer acceptance, booking lifecycle (start, dual completion confirmation, cancel), overlap guard, auto-confirm job, patient document access for booked nurse, and suspension flagging for admin review.
 - [x] Chat: party-only booking messages, newest-first cursor paging, read receipts, chat attachments, read-only after `Chat.ReadOnlyAfterDays`, and REST plus SignalR chat hub.
 - [x] Notifications: persisted Arabic/English notifications, list/unread-count/read endpoints, SignalR notification hub, and batch new-request notifier job.
-- [x] Service-level tests, authorization metadata tests, and response-shape tests (181 tests passing).
+- [x] Payments: `IPaymentProvider` with Fake and Paymob implementations, booking checkout, signed idempotent webhooks, payment history, admin partial/full refunds, free-window auto refunds, subscription checkout activation, booking settlements with commission snapshots, admin settlement tracking, and admin platform settings.
+- [x] Service-level tests, authorization metadata tests, and response-shape tests (195 tests passing).
 
 ### Not started
 
 - [ ] Patient addresses.
-- [ ] Payments and settlements.
 - [ ] Reviews and ratings.
 - [ ] Endpoint-level integration tests.
 

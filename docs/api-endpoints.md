@@ -54,7 +54,11 @@ Each endpoint below shows the full route, required authentication, the request s
   "nurseDocumentType": ["License", "SyndicateCard", "Certificate", "Education", "NationalId", "Other"],
   "filePurpose": ["ProfilePicture", "NurseDocument", "MedicalDocument", "RequestDocument", "ChatAttachment"],
   "subscriptionStatus": ["PendingPayment", "Active", "Expired", "Cancelled"],
-  "quotaPeriod": ["Daily", "PerSubscription"]
+  "quotaPeriod": ["Daily", "PerSubscription"],
+  "paymentPurpose": ["Booking", "Subscription"],
+  "paymentStatus": ["Pending", "Paid", "Failed", "Refunded", "PartiallyRefunded"],
+  "refundStatus": ["Completed"],
+  "settlementStatus": ["Pending", "Paid"]
 }
 ```
 
@@ -89,6 +93,7 @@ List endpoints that support paging use this envelope:
 12. [Notifications](#12-notifications)
 13. [Subscriptions](#13-subscriptions)
 14. [Admin](#14-admin)
+15. [Payments and Settlements](#15-payments-and-settlements)
 
 ---
 
@@ -2699,7 +2704,7 @@ Return the signed-in nurse's remaining offer quota for the current period.
 
 ### `POST /api/v1/nurse/subscription`
 
-Subscribe the signed-in nurse to a plan. Free plans activate immediately; paid plans start as `PendingPayment`.
+Subscribe the signed-in nurse to a plan. Free plans activate immediately; paid plans create a `PendingPayment` subscription and a pending `Payment` and return provider checkout details.
 
 **Auth:** Bearer (ApprovedNurse)
 
@@ -2711,25 +2716,42 @@ Subscribe the signed-in nurse to a plan. Free plans activate immediately; paid p
 }
 ```
 
-Possible failures: `404 PLAN_NOT_FOUND`, `409 PLAN_INACTIVE`, `409 PLAN_IS_FREE` (the Free plan is applied automatically).
+Possible failures: `404 PLAN_NOT_FOUND`, `409 PLAN_INACTIVE`, `409 PLAN_IS_FREE` (the Free plan is applied automatically), `409 PAYMENT_PROVIDER_NOT_CONFIGURED`, `503 PAYMENT_PROVIDER_ERROR`.
 
 **Response `201`**
 
 ```json
 {
-  "id": "8d9e0f1a-2b3c-4d5e-9f6a-7b8c9d0e1f2a",
-  "planId": 2,
-  "planName": "Monthly",
-  "price": 199,
-  "offerQuota": 5,
-  "isUnlimited": false,
-  "quotaPeriod": "Daily",
-  "startsAt": "2026-12-24T10:10:00Z",
-  "endsAt": "2027-01-23T10:10:00Z",
-  "status": "PendingPayment",
-  "createdAt": "2026-12-24T10:10:00Z"
+  "subscription": {
+    "id": "8d9e0f1a-2b3c-4d5e-9f6a-7b8c9d0e1f2a",
+    "planId": 2,
+    "planName": "Monthly",
+    "price": 199,
+    "offerQuota": 5,
+    "isUnlimited": false,
+    "quotaPeriod": "Daily",
+    "startsAt": "2026-12-24T10:10:00Z",
+    "endsAt": "2027-01-23T10:10:00Z",
+    "status": "PendingPayment",
+    "createdAt": "2026-12-24T10:10:00Z"
+  },
+  "payment": {
+    "paymentId": "2c1d0e9f-8a7b-4c6d-9e8f-7a6b5c4d3e2f",
+    "purpose": "Subscription",
+    "bookingId": null,
+    "nurseSubscriptionId": "8d9e0f1a-2b3c-4d5e-9f6a-7b8c9d0e1f2a",
+    "amount": 199,
+    "currency": "EGP",
+    "provider": "Fake",
+    "providerReference": "fake-2c1d0e9f8a7b4c6d9e8f7a6b5c4d3e2f",
+    "status": "Pending",
+    "checkoutUrl": "https://checkout.fake-payments.local/pay/fake-2c1d0e9f8a7b4c6d9e8f7a6b5c4d3e2f",
+    "createdAt": "2026-12-24T10:10:00Z"
+  }
 }
 ```
+
+The subscription becomes `Active` with start and end dates once the provider confirms the payment via webhook.
 
 ---
 
@@ -3850,6 +3872,249 @@ Activate or deactivate a service.
 
 ---
 
+## 15. Payments and Settlements
+
+Payments are created in `Pending` state with an amount taken from the server-side booking or plan. Payment status changes only through signed provider webhooks. Booking completion creates a nurse settlement snapshot; cancellation inside the free-cancel window automatically refunds the paid amount.
+
+### `POST /api/v1/bookings/{id}/payments`
+
+Create a pending payment for the signed-in client's booking and return provider checkout details.
+
+**Auth:** Bearer (Client)
+
+**Request:** No body. `id` is a path parameter.
+
+Possible failures: `404 BOOKING_NOT_FOUND`, `409 BOOKING_NOT_PAYABLE`, `409 PAYMENT_ALREADY_PAID`, `409 PAYMENT_PROVIDER_NOT_CONFIGURED`, `503 PAYMENT_PROVIDER_ERROR`.
+
+**Response `201`**
+
+```json
+{
+  "paymentId": "2c1d0e9f-8a7b-4c6d-9e8f-7a6b5c4d3e2f",
+  "purpose": "Booking",
+  "bookingId": "7a6b5c4d-3e2f-4a1b-9c8d-7e6f5a4b3c2d",
+  "nurseSubscriptionId": null,
+  "amount": 450,
+  "currency": "EGP",
+  "provider": "Fake",
+  "providerReference": "fake-2c1d0e9f8a7b4c6d9e8f7a6b5c4d3e2f",
+  "status": "Pending",
+  "checkoutUrl": "https://checkout.fake-payments.local/pay/fake-2c1d0e9f8a7b4c6d9e8f7a6b5c4d3e2f",
+  "createdAt": "2026-12-24T10:10:00Z"
+}
+```
+
+---
+
+### `POST /api/v1/webhooks/payments/{provider}`
+
+Process a signed provider callback. The raw JSON body is verified with the provider signature before parsing. Replayed events with the same provider event identifier are acknowledged with `processed: false` and no state change.
+
+**Auth:** Anonymous, provider signature required. Signature is read from `X-Webhook-Signature`, `X-Signature`, or the `hmac`/`signature` query parameter.
+
+**Request**
+
+```json
+{
+  "eventId": "event-1",
+  "providerReference": "fake-2c1d0e9f8a7b4c6d9e8f7a6b5c4d3e2f",
+  "status": "Paid"
+}
+```
+
+For the `Fake` provider the signature is hex HMAC-SHA256 of the raw payload using `Payments:FakeWebhookSecret` (an optional `sha256=` prefix is accepted). The `Paymob` provider verifies its transaction HMAC-SHA512.
+
+Possible failures: `400 INVALID_WEBHOOK_SIGNATURE`, `400 INVALID_WEBHOOK_PAYLOAD`, `404 PAYMENT_PROVIDER_NOT_FOUND`.
+
+**Response `200`**
+
+```json
+{
+  "processed": true,
+  "message": "Webhook processed."
+}
+```
+
+---
+
+### `GET /api/v1/payments?page=&pageSize=`
+
+List the signed-in user's own payments, newest first.
+
+**Auth:** Bearer (any authenticated user)
+
+**Response `200`**
+
+```json
+{
+  "items": [
+    {
+      "id": "2c1d0e9f-8a7b-4c6d-9e8f-7a6b5c4d3e2f",
+      "purpose": "Booking",
+      "bookingId": "7a6b5c4d-3e2f-4a1b-9c8d-7e6f5a4b3c2d",
+      "nurseSubscriptionId": null,
+      "payerUserId": "9e8f7a6b-5c4d-3e2f-4a1b-9c8d7e6f5a4b",
+      "amount": 450,
+      "currency": "EGP",
+      "provider": "Fake",
+      "providerReference": "fake-2c1d0e9f8a7b4c6d9e8f7a6b5c4d3e2f",
+      "status": "Paid",
+      "paidAt": "2026-12-24T10:15:00Z",
+      "createdAt": "2026-12-24T10:10:00Z",
+      "updatedAt": "2026-12-24T10:15:00Z"
+    }
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "total": 1
+}
+```
+
+---
+
+### `GET /api/v1/bookings/{id}/payments`
+
+List payments for a booking. Visible to the booking's client, its nurse, and admins; other users receive `404 BOOKING_NOT_FOUND`.
+
+**Auth:** Bearer (booking party or Admin)
+
+**Response `200`** — array of payment objects shaped as above.
+
+---
+
+### `POST /api/v1/admin/payments/{id}/refund`
+
+Refund part or all of a paid payment. Refund amount must be greater than zero and no more than the paid amount minus earlier completed refunds. Payment status becomes `PartiallyRefunded` or `Refunded`.
+
+**Auth:** Bearer (Admin)
+
+**Request**
+
+```json
+{
+  "amount": 100,
+  "reason": "Service could not be delivered."
+}
+```
+
+Possible failures: `400 VALIDATION_ERROR`, `404 PAYMENT_NOT_FOUND`, `409 PAYMENT_NOT_REFUNDABLE`, `409 REFUND_EXCEEDS_PAID_AMOUNT`, `409 REFUND_FAILED`, `409 PAYMENT_PROVIDER_NOT_CONFIGURED`, `503 PAYMENT_PROVIDER_ERROR`.
+
+**Response `200`**
+
+```json
+{
+  "id": "6f5e4d3c-2b1a-4c9d-8e7f-6a5b4c3d2e1f",
+  "paymentId": "2c1d0e9f-8a7b-4c6d-9e8f-7a6b5c4d3e2f",
+  "amount": 100,
+  "reason": "Service could not be delivered.",
+  "status": "Completed",
+  "providerReference": "fake-refund-6f5e4d3c2b1a4c9d8e7f6a5b4c3d2e1f",
+  "createdByUserId": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+  "createdAt": "2026-12-24T10:20:00Z"
+}
+```
+
+---
+
+### `GET /api/v1/admin/settlements?status=&page=&pageSize=`
+
+List nurse settlements, optionally filtered by `Pending` or `Paid`.
+
+**Auth:** Bearer (Admin)
+
+Possible failures: `400 VALIDATION_ERROR` when `status` is invalid.
+
+**Response `200`**
+
+```json
+{
+  "items": [
+    {
+      "id": "3c2d1e0f-9a8b-4c7d-8e6f-5a4b3c2d1e0f",
+      "bookingId": "7a6b5c4d-3e2f-4a1b-9c8d-7e6f5a4b3c2d",
+      "nurseProfileId": "5a4b3c2d-1e0f-4a9b-8c7d-6e5f4a3b2c1d",
+      "nurseFullName": "Mona Hassan",
+      "grossAmount": 450,
+      "commissionPercent": 10,
+      "commissionAmount": 45,
+      "netAmount": 405,
+      "status": "Pending",
+      "paidAt": null,
+      "payoutReference": null,
+      "createdAt": "2026-12-24T14:00:00Z"
+    }
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "total": 1
+}
+```
+
+---
+
+### `POST /api/v1/admin/settlements/{id}/mark-paid`
+
+Mark a pending settlement as paid and record the payout reference.
+
+**Auth:** Bearer (Admin)
+
+**Request**
+
+```json
+{
+  "payoutReference": "PAYOUT-2026-0001"
+}
+```
+
+Possible failures: `400 VALIDATION_ERROR`, `404 SETTLEMENT_NOT_FOUND`, `409 SETTLEMENT_ALREADY_PAID`.
+
+**Response `200`** — updated settlement object with `"status": "Paid"`, `paidAt`, and `payoutReference`.
+
+---
+
+### `GET /api/v1/admin/settings`
+
+Return platform settings including commission, request expiry, auto-confirm, free-cancel, chat read-only days, quota time zone, and quota refund flag.
+
+**Auth:** Bearer (Admin)
+
+**Response `200`**
+
+```json
+{
+  "commissionPercent": 0,
+  "requestExpiryHoursBeforeStart": 2,
+  "bookingAutoConfirmHours": 24,
+  "bookingFreeCancelHours": 24,
+  "chatReadOnlyAfterDays": 7,
+  "quotaTimeZone": "Africa/Cairo",
+  "quotaRefundOnWithdraw": false
+}
+```
+
+---
+
+### `PUT /api/v1/admin/settings`
+
+Update one or more settings. Omitted fields stay unchanged. Commission must be between 0 and 100, `requestExpiryHoursBeforeStart` and `bookingFreeCancelHours` must be zero or greater, `bookingAutoConfirmHours` and `chatReadOnlyAfterDays` must be greater than zero, and `quotaTimeZone` must be a valid IANA time zone.
+
+**Auth:** Bearer (Admin)
+
+**Request**
+
+```json
+{
+  "commissionPercent": 10,
+  "bookingFreeCancelHours": 48
+}
+```
+
+Possible failures: `400 VALIDATION_ERROR` with field-specific errors.
+
+**Response `200`** — full settings object shaped as `GET /api/v1/admin/settings`.
+
+---
+
 ## Suggested learning flow
 
 1. Register a `Client` and a `Nurse`: `POST /api/v1/auth/register`.
@@ -3862,8 +4127,10 @@ Activate or deactivate a service.
 8. Nurse discovers eligible requests and submits an offer.
 9. Client compares offers, rejects some, and accepts one (creates a booking).
 10. Nurse starts the booking: `POST /api/v1/bookings/{id}/start`.
-11. Client and nurse confirm completion: `POST /api/v1/bookings/{id}/confirm-completion`.
-12. Explore cancellations, admin flagged bookings, and admin reference management from the same patterns.
+11. Client and nurse confirm completion: `POST /api/v1/bookings/{id}/confirm-completion` (creates a pending nurse settlement).
+12. Client pays a booking: `POST /api/v1/bookings/{id}/payments`; simulate the signed provider callback with `POST /api/v1/webhooks/payments/Fake`.
+13. Review payments, refunds, settlements, and platform settings as Admin.
+14. Explore cancellations, admin flagged bookings, and admin reference management from the same patterns.
 
 
 
